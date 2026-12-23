@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="软件项目管理期末分类题库、自测、错题本与快速复习">
+  <title>软件项目管理｜期末自测题库</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2317365d'/%3E%3Ctext x='32' y='39' text-anchor='middle' font-size='20' font-family='Arial' font-weight='700' fill='white'%3ESPM%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#browse" aria-label="返回题库">
+      <span class="brand-mark">SPM</span>
+      <span class="brand-copy">
+        <strong>软件项目管理</strong>
+        <small>期末自测题库</small>
+      </span>
+    </a>
+
+    <label class="global-search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input id="globalSearch" type="search" placeholder="搜索题干、答案、知识点或公式…" autocomplete="off">
+      <button id="clearSearch" class="icon-btn" type="button" aria-label="清除搜索">×</button>
+    </label>
+
+    <div class="top-stats" aria-label="学习统计">
+      <div><span id="statTotal">0</span><small>题库</small></div>
+      <div><span id="statMastered">0</span><small>已掌握</small></div>
+      <div><span id="statWrong">0</span><small>错题</small></div>
+      <div><span id="statFavorite">0</span><small>收藏</small></div>
+    </div>
+  </header>
+
+  <nav class="view-tabs" aria-label="功能导航">
+    <button class="view-tab is-active" data-view="browse" type="button">题库浏览</button>
+    <button class="view-tab" data-view="quiz" type="button">随机自测</button>
+    <button class="view-tab" data-view="knowledge" type="button">知识卡速览</button>
+    <button class="view-tab" data-view="wrong" type="button">错题本 <span id="wrongTabCount">0</span></button>
+    <button class="view-tab" data-view="favorites" type="button">收藏 <span id="favoriteTabCount">0</span></button>
+  </nav>
+
+  <main id="app" class="app-shell">
+    <noscript>
+      <section class="empty-state">
+        <h2>需要启用 JavaScript</h2>
+        <p>本网站的分类筛选、自测和错题本都在本地浏览器中运行，请启用 JavaScript 后刷新。</p>
+      </section>
+    </noscript>
+  </main>
+
+  <footer class="footer">
+    <p>题库来源：学习通前三章作业、复习提纲、16 次课课件与课堂练习。学习记录只保存在当前浏览器。</p>
+    <p>建议自测顺序：分类练习 → 随机抽题 → 错题重做 → 知识卡快速回顾。</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,947 @@
+(() => {
+  "use strict";
+
+  const BANK = Array.isArray(window.QUESTION_BANK) ? window.QUESTION_BANK : [];
+  const KNOWLEDGE = Array.isArray(window.KNOWLEDGE_CARDS) ? window.KNOWLEDGE_CARDS : [];
+  const META = window.BANK_META || {};
+  const STORAGE_KEY = "spm-review-site-v1";
+  const CATEGORIES = ["选择", "填空", "判断", "简答", "综合"];
+  const PAGE_SIZE = 30;
+
+  const app = document.getElementById("app");
+  const tabs = [...document.querySelectorAll(".view-tab")];
+  const searchInput = document.getElementById("globalSearch");
+  const clearSearch = document.getElementById("clearSearch");
+  const toast = document.getElementById("toast");
+
+  const defaultStore = {
+    progress: {},
+    lastQuiz: null,
+    settings: {
+      category: "全部",
+      chapter: "全部",
+      source: "全部",
+      count: "20",
+      wrongOnly: false,
+      formulaOnly: false,
+      shuffle: true,
+    },
+  };
+
+  function loadStore() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      return {
+        progress: parsed.progress && typeof parsed.progress === "object" ? parsed.progress : {},
+        lastQuiz: parsed.lastQuiz || null,
+        settings: { ...defaultStore.settings, ...(parsed.settings || {}) },
+      };
+    } catch (error) {
+      return structuredClone(defaultStore);
+    }
+  }
+
+  let store = loadStore();
+  let toastTimer = null;
+  let quizTimer = null;
+
+  const state = {
+    view: validView(location.hash.slice(1)) || "browse",
+    search: "",
+    category: "全部",
+    chapter: "全部",
+    source: "全部",
+    status: "all",
+    showAll: false,
+    revealed: new Set(),
+    browseLimit: PAGE_SIZE,
+    quiz: { phase: "setup" },
+  };
+
+  function validView(value) {
+    return ["browse", "quiz", "knowledge", "wrong", "favorites"].includes(value) ? value : "";
+  }
+
+  function saveStore() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+  }
+
+  function progressFor(id) {
+    if (!store.progress[id]) {
+      store.progress[id] = {
+        correct: 0,
+        wrong: 0,
+        mastered: false,
+        favorite: false,
+        lastResult: "",
+        updatedAt: "",
+      };
+    }
+    return store.progress[id];
+  }
+
+  function isMastered(item) {
+    return Boolean(store.progress[item.id]?.mastered);
+  }
+
+  function isFavorite(item) {
+    return Boolean(store.progress[item.id]?.favorite);
+  }
+
+  function isWrong(item) {
+    return Boolean(store.progress[item.id]?.wrong);
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+  }
+
+  function normalize(value) {
+    return String(value ?? "").toLocaleLowerCase("zh-CN").replace(/\s+/g, "");
+  }
+
+  function showToast(message) {
+    clearTimeout(toastTimer);
+    toast.textContent = message;
+    toast.classList.add("is-visible");
+    toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 2200);
+  }
+
+  function sourceClass(source) {
+    if (source === "学习通作业") return "source-official";
+    if (source === "复习网站课堂题") return "source-review";
+    return "source-curated";
+  }
+
+  function uniqueValues(key) {
+    return [...new Set(BANK.map((item) => item[key]).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b, "zh-CN", { numeric: true }),
+    );
+  }
+
+  const chapters = uniqueValues("chapterLabel");
+  const sources = uniqueValues("source");
+
+  function matchesSearch(item, query) {
+    if (!query) return true;
+    const haystack = normalize(
+      [
+        item.question,
+        item.answer,
+        item.explanation,
+        item.knowledgeTitle,
+        item.knowledge,
+        item.formula,
+        item.chapterLabel,
+        item.source,
+        item.sourceDetail,
+        item.subtype,
+      ].join(" "),
+    );
+    return normalize(query)
+      .split(/\s+/)
+      .filter(Boolean)
+      .every((term) => haystack.includes(term));
+  }
+
+  function filteredItems() {
+    return BANK.filter((item) => {
+      if (state.category !== "全部" && item.category !== state.category) return false;
+      if (state.chapter !== "全部" && item.chapterLabel !== state.chapter) return false;
+      if (state.source !== "全部" && item.source !== state.source) return false;
+      if (state.status === "mastered" && !isMastered(item)) return false;
+      if (state.status === "unmastered" && isMastered(item)) return false;
+      if (state.status === "wrong" && !isWrong(item)) return false;
+      if (state.status === "favorite" && !isFavorite(item)) return false;
+      if (state.status === "formula" && !item.formula) return false;
+      return matchesSearch(item, state.search);
+    });
+  }
+
+  function updateTopStats() {
+    const mastered = BANK.filter(isMastered).length;
+    const wrong = BANK.filter(isWrong).length;
+    const favorites = BANK.filter(isFavorite).length;
+    document.getElementById("statTotal").textContent = BANK.length;
+    document.getElementById("statMastered").textContent = mastered;
+    document.getElementById("statWrong").textContent = wrong;
+    document.getElementById("statFavorite").textContent = favorites;
+    document.getElementById("wrongTabCount").textContent = wrong;
+    document.getElementById("favoriteTabCount").textContent = favorites;
+  }
+
+  function renderAnswerSections(item) {
+    const sections = [];
+    sections.push(`
+      <div class="answer-section answer">
+        <h4>正确答案</h4>
+        <p>${escapeHtml(item.answer)}</p>
+      </div>
+    `);
+    sections.push(`
+      <div class="answer-section knowledge">
+        <h4>知识点讲解 · ${escapeHtml(item.knowledgeTitle)}</h4>
+        <p>${escapeHtml(item.knowledge)}</p>
+      </div>
+    `);
+    if (item.formula) {
+      sections.push(`
+        <div class="answer-section formula">
+          <h4>计算公式与口径</h4>
+          <p>${escapeHtml(item.formula)}</p>
+        </div>
+      `);
+    }
+    if (item.explanation) {
+      sections.push(`
+        <div class="answer-section explanation">
+          <h4>解析与答题思路</h4>
+          <p>${escapeHtml(item.explanation)}</p>
+        </div>
+      `);
+    }
+    sections.push(`
+      <div class="answer-section source">
+        <h4>来源</h4>
+        <p>${escapeHtml(item.source)} · ${escapeHtml(item.sourceDetail)}
+        ${item.url ? ` · <a href="${escapeHtml(item.url)}" target="_blank" rel="noreferrer">打开原课件</a>` : ""}</p>
+      </div>
+    `);
+    return sections.join("");
+  }
+
+  function renderQuestionCard(item, options = {}) {
+    const answerVisible = (options.showAll ?? state.showAll) || state.revealed.has(item.id);
+    const itemProgress = store.progress[item.id] || {};
+    const classes = [
+      "question-card",
+      isMastered(item) ? "is-mastered" : "",
+      isWrong(item) ? "is-wrong" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const subtype = item.subtype && item.subtype !== item.category ? `·${item.subtype}` : "";
+    const clearWrong = options.showClearWrong
+      ? `<button class="tiny-btn" type="button" data-action="clear-wrong" data-id="${escapeHtml(item.id)}" title="移出错题本">移出</button>`
+      : "";
+    return `
+      <article class="${classes}" data-card-id="${escapeHtml(item.id)}">
+        <div class="card-head">
+          <div class="badges">
+            <span class="badge type">${escapeHtml(item.category)}${escapeHtml(subtype)}</span>
+            <span class="badge">${escapeHtml(item.chapterLabel)}</span>
+            <span class="badge ${sourceClass(item.source)}">${escapeHtml(item.source)}</span>
+            ${item.formula ? `<span class="badge">含公式</span>` : ""}
+            ${itemProgress.lastResult === "correct" ? `<span class="badge">上次答对</span>` : ""}
+            ${itemProgress.lastResult === "wrong" ? `<span class="badge">上次答错</span>` : ""}
+          </div>
+          <div class="card-actions">
+            ${clearWrong}
+            <button class="tiny-btn ${isFavorite(item) ? "is-active" : ""}" type="button"
+              data-action="toggle-favorite" data-id="${escapeHtml(item.id)}"
+              title="${isFavorite(item) ? "取消收藏" : "收藏"}">${isFavorite(item) ? "★" : "☆"}</button>
+            <button class="tiny-btn ${isMastered(item) ? "is-active" : ""}" type="button"
+              data-action="toggle-mastered" data-id="${escapeHtml(item.id)}"
+              title="${isMastered(item) ? "取消已掌握" : "标记已掌握"}">✓</button>
+          </div>
+        </div>
+        <div class="question-body">
+          <p class="question-text">${escapeHtml(item.question)}</p>
+          <div class="answer-panel ${answerVisible ? "is-visible" : ""}" data-answer-for="${escapeHtml(item.id)}">
+            ${renderAnswerSections(item)}
+          </div>
+          ${
+            answerVisible
+              ? ""
+              : `<div class="reveal-row"><button class="secondary-btn" type="button"
+                    data-action="reveal" data-id="${escapeHtml(item.id)}">查看答案与知识点</button></div>`
+          }
+        </div>
+      </article>
+    `;
+  }
+
+  function heroMarkup() {
+    const formulaCount = BANK.filter((item) => item.formula).length;
+    return `
+      <section class="hero">
+        <div>
+          <h1>把题目、答案、知识点和公式放在一起</h1>
+          <p>当前共 ${BANK.length} 题：学习通作业 150 题、复习网站课堂题 ${META.bySource?.["复习网站课堂题"] || 0} 题、
+          简答/计算/案例专项 43 题；其中 ${formulaCount} 题附带计算公式。</p>
+        </div>
+        <div class="hero-actions">
+          <button class="primary-btn" type="button" data-action="go-quiz">随机自测</button>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderBrowse() {
+    const filtered = filteredItems();
+    const shown = filtered.slice(0, state.browseLimit);
+    const categoryButtons = ["全部", ...CATEGORIES]
+      .map(
+        (category) =>
+          `<button class="category-pill ${state.category === category ? "is-active" : ""}" type="button"
+            data-action="category" data-category="${escapeHtml(category)}">${escapeHtml(category)}</button>`,
+      )
+      .join("");
+    const chapterOptions = ["全部", ...chapters]
+      .map(
+        (chapter) =>
+          `<option value="${escapeHtml(chapter)}" ${state.chapter === chapter ? "selected" : ""}>${escapeHtml(chapter)}</option>`,
+      )
+      .join("");
+    const sourceOptions = ["全部", ...sources]
+      .map(
+        (source) =>
+          `<option value="${escapeHtml(source)}" ${state.source === source ? "selected" : ""}>${escapeHtml(source)}</option>`,
+      )
+      .join("");
+    const statusOptions = [
+      ["all", "全部状态"],
+      ["unmastered", "尚未掌握"],
+      ["mastered", "已经掌握"],
+      ["wrong", "错题"],
+      ["favorite", "收藏"],
+      ["formula", "含公式"],
+    ]
+      .map(
+        ([value, label]) =>
+          `<option value="${value}" ${state.status === value ? "selected" : ""}>${label}</option>`,
+      )
+      .join("");
+
+    app.innerHTML = `
+      ${heroMarkup()}
+      <div class="browse-layout">
+        <aside class="filter-panel">
+          <div class="filter-head">
+            <h2>分类筛选</h2>
+            <button class="text-btn" type="button" data-action="reset-filters">重置</button>
+          </div>
+          <div class="filter-group">
+            <div class="group-title">题型</div>
+            <div class="category-pills">${categoryButtons}</div>
+          </div>
+          <div class="filter-group">
+            <label for="chapterFilter">章节</label>
+            <select id="chapterFilter" class="select-box">${chapterOptions}</select>
+          </div>
+          <div class="filter-group">
+            <label for="sourceFilter">来源</label>
+            <select id="sourceFilter" class="select-box">${sourceOptions}</select>
+          </div>
+          <div class="filter-group">
+            <label for="statusFilter">学习状态</label>
+            <select id="statusFilter" class="select-box">${statusOptions}</select>
+          </div>
+          <div class="filter-help">
+            自测时先记下自己的答案，再展开。答错的题会自动进入错题本；标记“已掌握”的题可随时取消。
+          </div>
+        </aside>
+        <div class="content-column">
+          <div class="toolbar">
+            <div class="result-summary">找到 <strong>${filtered.length}</strong> 题，当前显示 ${shown.length} 题</div>
+            <div class="toolbar-actions">
+              <label class="switch"><input id="showAllToggle" type="checkbox" ${state.showAll ? "checked" : ""}> 显示全部答案</label>
+              <button class="ghost-btn" type="button" data-action="shuffle-browse">随机抽题自测</button>
+            </div>
+          </div>
+          <div class="question-list">
+            ${
+              shown.length
+                ? shown.map((item) => renderQuestionCard(item)).join("")
+                : emptyState("没有符合条件的题目", "请修改搜索词或重置筛选条件。")
+            }
+          </div>
+          ${
+            filtered.length > shown.length
+              ? `<div class="load-more-wrap"><button class="secondary-btn" type="button" data-action="load-more">
+                  继续加载 ${Math.min(PAGE_SIZE, filtered.length - shown.length)} 题</button></div>`
+              : ""
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  function emptyState(title, body) {
+    return `
+      <section class="empty-state">
+        <h2>${escapeHtml(title)}</h2>
+        <p>${escapeHtml(body)}</p>
+      </section>
+    `;
+  }
+
+  function renderQuizSetup() {
+    const settings = store.settings;
+    const categoryOptions = ["全部", ...CATEGORIES]
+      .map((category) => `<option ${settings.category === category ? "selected" : ""}>${category}</option>`)
+      .join("");
+    const chapterOptions = ["全部", ...chapters]
+      .map((chapter) => `<option ${settings.chapter === chapter ? "selected" : ""}>${chapter}</option>`)
+      .join("");
+    const sourceOptions = ["全部", ...sources]
+      .map((source) => `<option ${settings.source === source ? "selected" : ""}>${source}</option>`)
+      .join("");
+    const counts = ["10", "20", "30", "50", "全部"]
+      .map((count) => `<option value="${count}" ${settings.count === count ? "selected" : ""}>${count}${count === "全部" ? "" : " 题"}</option>`)
+      .join("");
+    const pool = quizPoolFromSettings(settings);
+    const last = store.lastQuiz;
+
+    app.innerHTML = `
+      <section class="panel quiz-setup">
+        <h1>随机自测</h1>
+        <p class="view-subtitle">选择题型、章节和来源后开始。每题先自行作答，再展开答案；展开后按实际掌握情况自评。</p>
+        <div class="setup-grid">
+          <div class="setup-field">
+            <label for="quizCategory">题型</label>
+            <select id="quizCategory">${categoryOptions}</select>
+          </div>
+          <div class="setup-field">
+            <label for="quizChapter">章节</label>
+            <select id="quizChapter">${chapterOptions}</select>
+          </div>
+          <div class="setup-field">
+            <label for="quizSource">来源</label>
+            <select id="quizSource">${sourceOptions}</select>
+          </div>
+          <div class="setup-field">
+            <label for="quizCount">本次题量</label>
+            <select id="quizCount">${counts}</select>
+          </div>
+        </div>
+        <div class="setup-options">
+          <label class="switch"><input id="quizWrongOnly" type="checkbox" ${settings.wrongOnly ? "checked" : ""}> 只抽错题</label>
+          <label class="switch"><input id="quizFormulaOnly" type="checkbox" ${settings.formulaOnly ? "checked" : ""}> 只抽含公式题</label>
+          <label class="switch"><input id="quizShuffle" type="checkbox" ${settings.shuffle ? "checked" : ""}> 随机打乱</label>
+        </div>
+        <div class="toolbar">
+          <div class="result-summary">当前筛选可用 <strong>${pool.length}</strong> 题</div>
+          <button class="primary-btn" type="button" data-action="start-quiz">开始自测</button>
+        </div>
+        ${
+          last
+            ? `<div class="answer-section knowledge">
+                <h4>上次自测</h4>
+                <p>${escapeHtml(last.dateText)} · 共 ${last.total} 题 · 答对 ${last.correct} 题 · 正确率 ${last.accuracy}%</p>
+              </div>`
+            : ""
+        }
+      </section>
+    `;
+  }
+
+  function quizPoolFromSettings(settings) {
+    return BANK.filter((item) => {
+      if (settings.category !== "全部" && item.category !== settings.category) return false;
+      if (settings.chapter !== "全部" && item.chapterLabel !== settings.chapter) return false;
+      if (settings.source !== "全部" && item.source !== settings.source) return false;
+      if (settings.wrongOnly && !isWrong(item)) return false;
+      if (settings.formulaOnly && !item.formula) return false;
+      return matchesSearch(item, state.search);
+    });
+  }
+
+  function shuffleCopy(items) {
+    const result = [...items];
+    for (let index = result.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
+    }
+    return result;
+  }
+
+  function startQuizWithPool(pool) {
+    clearInterval(quizTimer);
+    if (!pool.length) {
+      showToast("当前条件下没有可抽取的题目");
+      return;
+    }
+    state.quiz = {
+      phase: "running",
+      pool,
+      index: 0,
+      revealed: false,
+      correct: 0,
+      wrong: 0,
+      wrongIds: [],
+      startedAt: Date.now(),
+    };
+    state.view = "quiz";
+    history.replaceState(null, "", "#quiz");
+    render();
+  }
+
+  function handleStartQuiz() {
+    const settings = {
+      category: document.getElementById("quizCategory")?.value || "全部",
+      chapter: document.getElementById("quizChapter")?.value || "全部",
+      source: document.getElementById("quizSource")?.value || "全部",
+      count: document.getElementById("quizCount")?.value || "20",
+      wrongOnly: Boolean(document.getElementById("quizWrongOnly")?.checked),
+      formulaOnly: Boolean(document.getElementById("quizFormulaOnly")?.checked),
+      shuffle: Boolean(document.getElementById("quizShuffle")?.checked),
+    };
+    store.settings = settings;
+    saveStore();
+    let pool = quizPoolFromSettings(settings);
+    if (settings.shuffle) pool = shuffleCopy(pool);
+    if (settings.count !== "全部") pool = pool.slice(0, Number(settings.count));
+    startQuizWithPool(pool);
+  }
+
+  function elapsedText(startedAt) {
+    const seconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+    const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
+    const remain = String(seconds % 60).padStart(2, "0");
+    return `${minutes}:${remain}`;
+  }
+
+  function beginTimer() {
+    clearInterval(quizTimer);
+    quizTimer = setInterval(() => {
+      const timer = document.getElementById("quizTimer");
+      if (!timer || state.quiz.phase !== "running") return;
+      timer.textContent = elapsedText(state.quiz.startedAt);
+    }, 1000);
+  }
+
+  function renderQuizStage() {
+    const quiz = state.quiz;
+    const item = quiz.pool[quiz.index];
+    const progress = Math.round(((quiz.index + (quiz.revealed ? 0.5 : 0)) / quiz.pool.length) * 100);
+    app.innerHTML = `
+      <section class="quiz-stage">
+        <div class="quiz-progress">
+          <div class="progress-track"><div class="progress-bar" style="width:${Math.max(4, progress)}%"></div></div>
+          <div class="quiz-meta">第 ${quiz.index + 1} / ${quiz.pool.length} 题 · <span id="quizTimer">${elapsedText(quiz.startedAt)}</span></div>
+        </div>
+        <article class="panel quiz-card">
+          <div class="badges">
+            <span class="badge type">${escapeHtml(item.category)}${item.subtype && item.subtype !== item.category ? `·${escapeHtml(item.subtype)}` : ""}</span>
+            <span class="badge">${escapeHtml(item.chapterLabel)}</span>
+            <span class="badge ${sourceClass(item.source)}">${escapeHtml(item.source)}</span>
+            ${item.formula ? `<span class="badge">含公式</span>` : ""}
+          </div>
+          <p class="question-text">${escapeHtml(item.question)}</p>
+          <div class="answer-panel ${quiz.revealed ? "is-visible" : ""}">
+            ${quiz.revealed ? renderAnswerSections(item) : ""}
+          </div>
+          ${
+            quiz.revealed
+              ? `<div class="grade-row">
+                  <button class="grade-btn correct" type="button" data-action="grade-correct">答对了，下一题</button>
+                  <button class="grade-btn wrong" type="button" data-action="grade-wrong">答错了，加入错题本</button>
+                </div>`
+              : `<div class="reveal-row">
+                  <button class="primary-btn" type="button" data-action="reveal-quiz">查看答案、知识点与公式</button>
+                  <button class="ghost-btn" type="button" data-action="quiz-exit">退出自测</button>
+                </div>`
+          }
+        </article>
+      </section>
+    `;
+    beginTimer();
+  }
+
+  function finishQuiz() {
+    const quiz = state.quiz;
+    clearInterval(quizTimer);
+    quiz.phase = "result";
+    const accuracy = quiz.pool.length ? Math.round((quiz.correct / quiz.pool.length) * 100) : 0;
+    store.lastQuiz = {
+      total: quiz.pool.length,
+      correct: quiz.correct,
+      wrong: quiz.wrong,
+      accuracy,
+      dateText: new Date().toLocaleString("zh-CN", { hour12: false }),
+    };
+    saveStore();
+    render();
+  }
+
+  function gradeCurrent(result) {
+    const quiz = state.quiz;
+    const item = quiz.pool[quiz.index];
+    const itemProgress = progressFor(item.id);
+    const now = new Date().toISOString();
+    if (result === "correct") {
+      quiz.correct += 1;
+      itemProgress.correct += 1;
+      itemProgress.lastResult = "correct";
+      itemProgress.wrong = false;
+    } else {
+      quiz.wrong += 1;
+      quiz.wrongIds.push(item.id);
+      itemProgress.wrong = (itemProgress.wrong || 0) + 1;
+      itemProgress.lastResult = "wrong";
+      itemProgress.wrong = true;
+    }
+    itemProgress.updatedAt = now;
+    saveStore();
+    updateTopStats();
+    if (quiz.index + 1 >= quiz.pool.length) {
+      finishQuiz();
+      return;
+    }
+    quiz.index += 1;
+    quiz.revealed = false;
+    render();
+  }
+
+  function renderQuizResult() {
+    const quiz = state.quiz;
+    const accuracy = quiz.pool.length ? Math.round((quiz.correct / quiz.pool.length) * 100) : 0;
+    app.innerHTML = `
+      <section class="panel quiz-result">
+        <div class="result-ring">${accuracy}%</div>
+        <h1>本次自测完成</h1>
+        <p class="view-subtitle">错题已自动加入错题本；答对的原错题已从错题本移出。</p>
+        <div class="result-grid">
+          <div class="result-stat"><strong>${quiz.pool.length}</strong>总题数</div>
+          <div class="result-stat"><strong>${quiz.correct}</strong>答对</div>
+          <div class="result-stat"><strong>${quiz.wrong}</strong>答错</div>
+        </div>
+        <div class="toolbar-actions" style="justify-content:center">
+          ${quiz.wrongIds.length ? `<button class="primary-btn" type="button" data-action="retry-quiz-wrong">只重做本次错题</button>` : ""}
+          <button class="secondary-btn" type="button" data-action="restart-quiz">重新设置自测</button>
+          <button class="ghost-btn" type="button" data-action="view-wrong">打开错题本</button>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderWrongBook() {
+    const wrongItems = BANK.filter(isWrong);
+    app.innerHTML = `
+      <h1 class="view-heading">错题本</h1>
+      <p class="view-subtitle">共 ${wrongItems.length} 题。可在自测中重做，也可以在本题库展开答案后点击“移出”。</p>
+      <div class="toolbar">
+        <div class="result-summary">答错记录保存在当前浏览器</div>
+        <div class="toolbar-actions">
+          <label class="switch"><input id="showAllToggle" type="checkbox" ${state.showAll ? "checked" : ""}> 显示全部答案</label>
+          ${wrongItems.length ? `<button class="danger-btn" type="button" data-action="clear-all-wrong">清空错题本</button>` : ""}
+          ${wrongItems.length ? `<button class="primary-btn" type="button" data-action="quiz-wrong-now">开始错题自测</button>` : ""}
+        </div>
+      </div>
+      <div class="question-list">
+        ${wrongItems.length ? wrongItems.map((item) => renderQuestionCard(item, { showClearWrong: true })).join("") : emptyState("暂时没有错题", "进入随机自测并选择“答错”，即可把题目加入这里。")}
+      </div>
+    `;
+  }
+
+  function renderFavorites() {
+    const favoriteItems = BANK.filter(isFavorite);
+    app.innerHTML = `
+      <h1 class="view-heading">收藏题</h1>
+      <p class="view-subtitle">共 ${favoriteItems.length} 题。适合集中复习高频概念、易错题和需要反复计算的题。</p>
+      <div class="toolbar">
+        <div class="result-summary">收藏只保存在当前浏览器</div>
+        <div class="toolbar-actions">
+          <label class="switch"><input id="showAllToggle" type="checkbox" ${state.showAll ? "checked" : ""}> 显示全部答案</label>
+          ${favoriteItems.length ? `<button class="primary-btn" type="button" data-action="quiz-favorites">自测收藏题</button>` : ""}
+        </div>
+      </div>
+      <div class="question-list">
+        ${favoriteItems.length ? favoriteItems.map((item) => renderQuestionCard(item)).join("") : emptyState("暂时没有收藏", "点击题目右上角星号，把重要题加入这里。")}
+      </div>
+    `;
+  }
+
+  function renderKnowledge() {
+    const cards = KNOWLEDGE.filter((card) => {
+      const haystack = normalize([card.title, card.explanation, ...card.formulas, ...card.chapters].join(" "));
+      return !state.search || normalize(state.search).split(/\s+/).filter(Boolean).every((term) => haystack.includes(term));
+    });
+    const formulaTotal = cards.reduce((total, card) => total + card.formulas.length, 0);
+    app.innerHTML = `
+      <h1 class="view-heading">知识卡速览</h1>
+      <p class="view-subtitle">从全部题目中合并出 ${cards.length} 个知识点，共 ${formulaTotal} 条公式。搜索框可检索知识点和公式。</p>
+      <div class="knowledge-grid">
+        ${
+          cards.length
+            ? cards
+                .map(
+                  (card) => `
+                    <article class="knowledge-card">
+                      <h3>${escapeHtml(card.title)}</h3>
+                      <p>${escapeHtml(card.explanation)}</p>
+                      ${
+                        card.formulas.length
+                          ? `<div class="formula-list">${card.formulas.map((formula) => `<code>${escapeHtml(formula)}</code>`).join("")}</div>`
+                          : ""
+                      }
+                      <div class="knowledge-meta">
+                        <span class="badge">关联 ${card.count} 题</span>
+                        ${card.chapters.slice(0, 3).map((chapter) => `<span class="badge">${escapeHtml(chapter)}</span>`).join("")}
+                      </div>
+                    </article>
+                  `,
+                )
+                .join("")
+            : emptyState("没有匹配的知识点", "请修改顶部搜索词。")
+        }
+      </div>
+    `;
+  }
+
+  function renderQuiz() {
+    if (state.quiz.phase === "running") {
+      renderQuizStage();
+    } else if (state.quiz.phase === "result") {
+      renderQuizResult();
+    } else {
+      renderQuizSetup();
+    }
+  }
+
+  function render() {
+    clearInterval(quizTimer);
+    tabs.forEach((tab) => tab.classList.toggle("is-active", tab.dataset.view === state.view));
+    updateTopStats();
+    if (state.view === "browse") renderBrowse();
+    else if (state.view === "quiz") renderQuiz();
+    else if (state.view === "knowledge") renderKnowledge();
+    else if (state.view === "wrong") renderWrongBook();
+    else if (state.view === "favorites") renderFavorites();
+  }
+
+  function switchView(view) {
+    if (!validView(view)) return;
+    clearInterval(quizTimer);
+    state.view = view;
+    if (view !== "quiz" && state.quiz.phase === "running") {
+      state.quiz = { phase: "setup" };
+    }
+    history.replaceState(null, "", `#${view}`);
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function toggleItemFlag(id, flag) {
+    const itemProgress = progressFor(id);
+    itemProgress[flag] = !itemProgress[flag];
+    itemProgress.updatedAt = new Date().toISOString();
+    if (flag === "mastered" && itemProgress.mastered) {
+      itemProgress.wrong = false;
+    }
+    saveStore();
+    updateTopStats();
+  }
+
+  function handleAction(target) {
+    const action = target.dataset.action;
+    const id = target.dataset.id;
+    if (!action) return;
+
+    if (action === "category") {
+      state.category = target.dataset.category;
+      state.browseLimit = PAGE_SIZE;
+      render();
+      return;
+    }
+    if (action === "reset-filters") {
+      state.category = "全部";
+      state.chapter = "全部";
+      state.source = "全部";
+      state.status = "all";
+      state.search = "";
+      searchInput.value = "";
+      state.browseLimit = PAGE_SIZE;
+      render();
+      return;
+    }
+    if (action === "go-quiz") {
+      switchView("quiz");
+      return;
+    }
+    if (action === "reveal") {
+      state.revealed.add(id);
+      const panel = document.querySelector(`[data-answer-for="${CSS.escape(id)}"]`);
+      if (panel) panel.classList.add("is-visible");
+      const card = target.closest(".question-card");
+      const revealRow = card?.querySelector(".reveal-row");
+      if (revealRow) revealRow.remove();
+      return;
+    }
+    if (action === "toggle-favorite") {
+      toggleItemFlag(id, "favorite");
+      showToast(isFavorite({ id }) ? "已收藏" : "已取消收藏");
+      render();
+      return;
+    }
+    if (action === "toggle-mastered") {
+      toggleItemFlag(id, "mastered");
+      showToast(isMastered({ id }) ? "已标记掌握" : "已取消掌握");
+      render();
+      return;
+    }
+    if (action === "clear-wrong") {
+      const itemProgress = progressFor(id);
+      itemProgress.wrong = false;
+      itemProgress.lastResult = itemProgress.lastResult === "wrong" ? "" : itemProgress.lastResult;
+      saveStore();
+      updateTopStats();
+      render();
+      showToast("已移出错题本");
+      return;
+    }
+    if (action === "clear-all-wrong") {
+      if (!window.confirm("确定清空全部错题记录吗？收藏和已掌握状态不会受影响。")) return;
+      BANK.forEach((item) => {
+        if (store.progress[item.id]) {
+          store.progress[item.id].wrong = false;
+          if (store.progress[item.id].lastResult === "wrong") store.progress[item.id].lastResult = "";
+        }
+      });
+      saveStore();
+      render();
+      showToast("错题本已清空");
+      return;
+    }
+    if (action === "load-more") {
+      state.browseLimit += PAGE_SIZE;
+      render();
+      return;
+    }
+    if (action === "shuffle-browse") {
+      const filtered = filteredItems();
+      if (!filtered.length) return showToast("当前条件下没有题目");
+      const sample = shuffleCopy(filtered).slice(0, Math.min(20, filtered.length));
+      state.category = "全部";
+      state.chapter = "全部";
+      state.source = "全部";
+      state.status = "all";
+      state.search = "";
+      searchInput.value = "";
+      state.browseLimit = sample.length;
+      showToast(`已随机抽取 ${sample.length} 题，请使用顶部搜索或继续筛选`);
+      startQuizWithPool(sample);
+      return;
+    }
+    if (action === "start-quiz") {
+      handleStartQuiz();
+      return;
+    }
+    if (action === "reveal-quiz") {
+      state.quiz.revealed = true;
+      render();
+      return;
+    }
+    if (action === "grade-correct") {
+      gradeCurrent("correct");
+      return;
+    }
+    if (action === "grade-wrong") {
+      gradeCurrent("wrong");
+      return;
+    }
+    if (action === "quiz-exit") {
+      state.quiz = { phase: "setup" };
+      render();
+      return;
+    }
+    if (action === "retry-quiz-wrong") {
+      const wrongIds = new Set(state.quiz.wrongIds || []);
+      const wrongPool = BANK.filter((item) => wrongIds.has(item.id));
+      startQuizWithPool(shuffleCopy(wrongPool));
+      return;
+    }
+    if (action === "restart-quiz") {
+      state.quiz = { phase: "setup" };
+      render();
+      return;
+    }
+    if (action === "view-wrong") {
+      switchView("wrong");
+      return;
+    }
+    if (action === "quiz-wrong-now") {
+      const wrongPool = BANK.filter(isWrong);
+      startQuizWithPool(shuffleCopy(wrongPool));
+      return;
+    }
+    if (action === "quiz-favorites") {
+      const favoritePool = BANK.filter(isFavorite);
+      startQuizWithPool(shuffleCopy(favoritePool));
+    }
+  }
+
+  tabs.forEach((tab) => tab.addEventListener("click", () => switchView(tab.dataset.view)));
+
+  searchInput.addEventListener("input", () => {
+    state.search = searchInput.value.trim();
+    state.browseLimit = PAGE_SIZE;
+    render();
+  });
+
+  clearSearch.addEventListener("click", () => {
+    searchInput.value = "";
+    state.search = "";
+    state.browseLimit = PAGE_SIZE;
+    render();
+    searchInput.focus();
+  });
+
+  app.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-action]");
+    if (target) handleAction(target);
+  });
+
+  app.addEventListener("change", (event) => {
+    if (event.target.id === "chapterFilter") {
+      state.chapter = event.target.value;
+      state.browseLimit = PAGE_SIZE;
+      render();
+    } else if (event.target.id === "sourceFilter") {
+      state.source = event.target.value;
+      state.browseLimit = PAGE_SIZE;
+      render();
+    } else if (event.target.id === "statusFilter") {
+      state.status = event.target.value;
+      state.browseLimit = PAGE_SIZE;
+      render();
+    } else if (event.target.id === "showAllToggle") {
+      state.showAll = event.target.checked;
+      render();
+    } else if (
+      ["quizCategory", "quizChapter", "quizSource", "quizCount", "quizWrongOnly", "quizFormulaOnly", "quizShuffle"].includes(
+        event.target.id,
+      ) &&
+      state.quiz.phase === "setup"
+    ) {
+      store.settings = {
+        category: document.getElementById("quizCategory")?.value || "全部",
+        chapter: document.getElementById("quizChapter")?.value || "全部",
+        source: document.getElementById("quizSource")?.value || "全部",
+        count: document.getElementById("quizCount")?.value || "20",
+        wrongOnly: Boolean(document.getElementById("quizWrongOnly")?.checked),
+        formulaOnly: Boolean(document.getElementById("quizFormulaOnly")?.checked),
+        shuffle: Boolean(document.getElementById("quizShuffle")?.checked),
+      };
+      saveStore();
+      render();
+    }
+  });
+
+  window.addEventListener("hashchange", () => {
+    const view = validView(location.hash.slice(1));
+    if (view && view !== state.view) {
+      state.view = view;
+      render();
+    }
+  });
+
+  window.addEventListener("beforeunload", () => clearInterval(quizTimer));
+  render();
+})();
