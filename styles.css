@@ -1182,3 +1182,239 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+/* Interactive answering for every question type */
+.answer-workspace {
+  margin-top: 15px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #f9fbfd;
+}
+
+.answer-options {
+  display: grid;
+  gap: 9px;
+}
+
+.option-choice {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--ink);
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.option-choice:hover:not(:disabled) {
+  border-color: var(--blue);
+  background: var(--pale-blue);
+  transform: translateY(-1px);
+}
+
+.option-choice.is-selected {
+  border-color: var(--blue);
+  background: var(--pale-blue);
+  box-shadow: 0 0 0 2px rgba(47, 117, 181, 0.1);
+}
+
+.option-choice.is-correct {
+  border-color: #4e9c94;
+  color: #0b5d5b;
+  background: var(--pale-teal);
+}
+
+.option-choice.is-wrong {
+  border-color: #cf7777;
+  color: var(--red);
+  background: var(--pale-red);
+}
+
+.option-choice:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.option-key {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--navy);
+  background: #e8eef5;
+  font-weight: 900;
+}
+
+.option-choice.is-selected .option-key,
+.option-choice.is-correct .option-key {
+  color: #fff;
+  background: var(--teal);
+}
+
+.option-choice.is-wrong .option-key {
+  color: #fff;
+  background: var(--red);
+}
+
+.option-copy {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+
+.sort-order {
+  display: grid;
+  min-width: 25px;
+  height: 25px;
+  place-items: center;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--blue);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.interaction-hint,
+.response-label {
+  display: block;
+  margin: 10px 0 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.answer-action-row,
+.quiz-next-row,
+.quiz-aux-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.quiz-next-row {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.result-note {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.result-note.correct {
+  color: #0b5d5b;
+  background: var(--pale-teal);
+}
+
+.result-note.wrong {
+  color: var(--red);
+  background: var(--pale-red);
+}
+
+.result-note.neutral {
+  color: var(--navy);
+  background: var(--pale-blue);
+}
+
+.blank-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.blank-input-wrap {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.blank-input-wrap input {
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  outline: 0;
+  color: var(--ink);
+  background: #fff;
+}
+
+.blank-input-wrap input:focus,
+.open-answer-input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(47, 117, 181, 0.12);
+}
+
+.blank-input-wrap.is-correct input {
+  border-color: #4e9c94;
+  color: #0b5d5b;
+  background: var(--pale-teal);
+}
+
+.blank-input-wrap.is-wrong input {
+  border-color: #cf7777;
+  color: var(--red);
+  background: var(--pale-red);
+}
+
+.open-answer-input {
+  width: 100%;
+  min-height: 120px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  outline: 0;
+  color: var(--ink);
+  background: #fff;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+.open-answer-input:disabled,
+.blank-input-wrap input:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.question-card .answer-panel {
+  margin-top: 13px;
+}
+
+@media (max-width: 620px) {
+  .answer-workspace {
+    padding: 11px;
+  }
+
+  .option-choice {
+    grid-template-columns: 31px minmax(0, 1fr) auto;
+    padding: 8px 9px;
+  }
+
+  .blank-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .answer-action-row,
+  .quiz-next-row,
+  .quiz-aux-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
