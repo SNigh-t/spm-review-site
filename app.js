@@ -2,6 +2,20 @@
   "use strict";
 
   const COURSE_CONFIG = {
+    os: {
+      label: "操作系统",
+      mark: "OS",
+      subtitle: "第1—5章复习题库",
+      footer:
+        "题库来源：《计算机操作系统（第四版）》、课程复习范围与复习截图综合题。学习记录只保存在当前浏览器。",
+      bank: Array.isArray(window.OPERATING_SYSTEMS_QUESTION_BANK)
+        ? window.OPERATING_SYSTEMS_QUESTION_BANK
+        : [],
+      knowledge: Array.isArray(window.OPERATING_SYSTEMS_KNOWLEDGE_CARDS)
+        ? window.OPERATING_SYSTEMS_KNOWLEDGE_CARDS
+        : [],
+      meta: window.OPERATING_SYSTEMS_BANK_META || {},
+    },
     network: {
       label: "计算机网络",
       mark: "NET",
@@ -39,7 +53,7 @@
   const toast = document.getElementById("toast");
 
   const defaultStore = {
-    course: "network",
+    course: "os",
     progress: {},
     lastQuiz: null,
     settings: {
@@ -57,7 +71,7 @@
     try {
       const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
       return {
-        course: COURSE_CONFIG[parsed.course] ? parsed.course : "network",
+        course: COURSE_CONFIG[parsed.course] ? parsed.course : "os",
         progress: parsed.progress && typeof parsed.progress === "object" ? parsed.progress : {},
         lastQuiz: parsed.lastQuiz || null,
         settings: { ...defaultStore.settings, ...(parsed.settings || {}) },
@@ -72,7 +86,7 @@
   let quizTimer = null;
 
   const state = {
-    course: store.course || "network",
+    course: store.course || "os",
     view: validView(location.hash.slice(1)) || "browse",
     search: "",
     category: "全部",
@@ -141,8 +155,10 @@
   }
 
   function sourceClass(source) {
-    if (source === "学习通作业" || source === "教材课后习题") return "source-official";
-    if (source === "复习网站课堂题" || source === "高频重点题") return "source-review";
+    if (["学习通作业", "教材课后习题", "教材原题"].includes(source)) return "source-official";
+    if (["复习网站课堂题", "高频重点题", "复习范围", "复习重点"].includes(source)) {
+      return "source-review";
+    }
     return "source-curated";
   }
 
@@ -153,7 +169,7 @@
   }
 
   function refreshCourseData() {
-    const config = COURSE_CONFIG[state.course] || COURSE_CONFIG.network;
+    const config = COURSE_CONFIG[state.course] || COURSE_CONFIG.os;
     BANK = config.bank;
     KNOWLEDGE = config.knowledge;
     META = config.meta;
@@ -752,7 +768,7 @@
   }
 
   function renderKnowledge() {
-    const availableTypes = ["选择", "填空", "简答", "计算", "综合"].filter((type) =>
+    const availableTypes = ["选择", "判断", "填空", "简答", "计算", "综合"].filter((type) =>
       KNOWLEDGE.some((card) => Array.isArray(card.questionTypes) && card.questionTypes.includes(type)),
     );
     const cards = KNOWLEDGE.filter((card) => {

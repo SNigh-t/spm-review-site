@@ -676,12 +676,17 @@ button {
 
 .answer-panel {
   display: none;
+  max-width: 760px;
   margin-top: 9px;
-  border-top: 1px dashed #c6d3e0;
 }
 
 .answer-panel.is-visible {
-  display: block;
+  display: grid;
+  gap: 4px;
+  padding: 7px;
+  border: 1px solid #d4e0eb;
+  border-radius: 10px;
+  background: #fff;
   animation: panelIn 0.2s ease both;
 }
 
@@ -697,17 +702,17 @@ button {
 }
 
 .answer-section {
-  margin-top: 3px;
-  padding: 8px 10px;
-  border-radius: 9px;
+  margin-top: 0;
+  padding: 5px 8px;
+  border-radius: 7px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 16.5px;
+  font-size: 17px;
   line-height: 1.65;
 }
 
 .answer-section h4 {
-  margin: 0 0 3px;
+  margin: 0 0 2px;
   font-size: 12px;
   letter-spacing: 0.06em;
 }
@@ -741,7 +746,7 @@ button {
 .answer-section.source {
   color: var(--muted);
   background: transparent;
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .answer-section a {
