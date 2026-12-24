@@ -1,12 +1,36 @@
 (() => {
   "use strict";
 
-  const BANK = Array.isArray(window.QUESTION_BANK) ? window.QUESTION_BANK : [];
-  const KNOWLEDGE = Array.isArray(window.KNOWLEDGE_CARDS) ? window.KNOWLEDGE_CARDS : [];
-  const META = window.BANK_META || {};
+  const COURSE_CONFIG = {
+    network: {
+      label: "计算机网络",
+      mark: "NET",
+      subtitle: "教材复习题库",
+      footer:
+        "题库来源：《计算机网络教程（第 6 版 微课版）》与课程考试目录。学习记录只保存在当前浏览器。",
+      bank: Array.isArray(window.NETWORK_QUESTION_BANK) ? window.NETWORK_QUESTION_BANK : [],
+      knowledge: Array.isArray(window.NETWORK_KNOWLEDGE_CARDS) ? window.NETWORK_KNOWLEDGE_CARDS : [],
+      meta: window.NETWORK_BANK_META || {},
+    },
+    spm: {
+      label: "软件项目管理",
+      mark: "SPM",
+      subtitle: "期末自测题库",
+      footer:
+        "题库来源：学习通前三章作业、复习提纲、16 次课课件与课堂练习。学习记录只保存在当前浏览器。",
+      bank: Array.isArray(window.QUESTION_BANK) ? window.QUESTION_BANK : [],
+      knowledge: Array.isArray(window.KNOWLEDGE_CARDS) ? window.KNOWLEDGE_CARDS : [],
+      meta: window.BANK_META || {},
+    },
+  };
   const STORAGE_KEY = "spm-review-site-v1";
-  const CATEGORIES = ["选择", "填空", "判断", "简答", "综合"];
   const PAGE_SIZE = 30;
+  let BANK = [];
+  let KNOWLEDGE = [];
+  let META = {};
+  let CATEGORIES = [];
+  let chapters = [];
+  let sources = [];
 
   const app = document.getElementById("app");
   const tabs = [...document.querySelectorAll(".view-tab")];
@@ -15,6 +39,7 @@
   const toast = document.getElementById("toast");
 
   const defaultStore = {
+    course: "network",
     progress: {},
     lastQuiz: null,
     settings: {
@@ -32,6 +57,7 @@
     try {
       const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
       return {
+        course: COURSE_CONFIG[parsed.course] ? parsed.course : "network",
         progress: parsed.progress && typeof parsed.progress === "object" ? parsed.progress : {},
         lastQuiz: parsed.lastQuiz || null,
         settings: { ...defaultStore.settings, ...(parsed.settings || {}) },
@@ -46,6 +72,7 @@
   let quizTimer = null;
 
   const state = {
+    course: store.course || "network",
     view: validView(location.hash.slice(1)) || "browse",
     search: "",
     category: "全部",
@@ -113,8 +140,8 @@
   }
 
   function sourceClass(source) {
-    if (source === "学习通作业") return "source-official";
-    if (source === "复习网站课堂题") return "source-review";
+    if (source === "学习通作业" || source === "教材课后习题") return "source-official";
+    if (source === "复习网站课堂题" || source === "高频重点题") return "source-review";
     return "source-curated";
   }
 
@@ -124,8 +151,39 @@
     );
   }
 
-  const chapters = uniqueValues("chapterLabel");
-  const sources = uniqueValues("source");
+  function refreshCourseData() {
+    const config = COURSE_CONFIG[state.course] || COURSE_CONFIG.network;
+    BANK = config.bank;
+    KNOWLEDGE = config.knowledge;
+    META = config.meta;
+    CATEGORIES = [...new Set(BANK.map((item) => item.category).filter(Boolean))];
+    chapters = uniqueValues("chapterLabel");
+    sources = uniqueValues("source");
+    document.title = `${config.label}｜期末复习题库`;
+    document.body.dataset.course = state.course;
+    const brandMark = document.getElementById("brandMark");
+    const brandTitle = document.getElementById("brandTitle");
+    const brandSubtitle = document.getElementById("brandSubtitle");
+    const footerSource = document.getElementById("footerSource");
+    const metaDescription = document.getElementById("metaDescription");
+    if (brandMark) brandMark.textContent = config.mark;
+    if (brandTitle) brandTitle.textContent = config.label;
+    if (brandSubtitle) brandSubtitle.textContent = config.subtitle;
+    if (footerSource) footerSource.textContent = config.footer;
+    if (metaDescription) {
+      metaDescription.setAttribute(
+        "content",
+        `${config.label}期末复习题库，支持分类浏览、随机自测、错题本、收藏和知识卡速览`,
+      );
+    }
+    document.querySelectorAll("[data-course]").forEach((button) => {
+      const active = button.dataset.course === state.course;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+  }
+
+  refreshCourseData();
 
   function matchesSearch(item, query) {
     if (!query) return true;
@@ -215,6 +273,23 @@
     return sections.join("");
   }
 
+  function renderQuestionImages(item) {
+    if (!Array.isArray(item.images) || !item.images.length) return "";
+    return `
+      <div class="question-figures">
+        ${item.images
+          .map(
+            (src, index) => `
+              <figure class="question-figure">
+                <img src="${escapeHtml(src)}" alt="${escapeHtml(item.originalNumber || item.id)} 教材原图 ${index + 1}" loading="lazy">
+              </figure>
+            `,
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
   function renderQuestionCard(item, options = {}) {
     const answerVisible = (options.showAll ?? state.showAll) || state.revealed.has(item.id);
     const itemProgress = store.progress[item.id] || {};
@@ -252,6 +327,7 @@
         </div>
         <div class="question-body">
           <p class="question-text">${escapeHtml(item.question)}</p>
+          ${renderQuestionImages(item)}
           <div class="answer-panel ${answerVisible ? "is-visible" : ""}" data-answer-for="${escapeHtml(item.id)}">
             ${renderAnswerSections(item)}
           </div>
@@ -268,12 +344,15 @@
 
   function heroMarkup() {
     const formulaCount = BANK.filter((item) => item.formula).length;
+    const heroTitle = META.heroTitle || "把题目、答案、知识点和公式放在一起";
+    const heroText =
+      META.heroText ||
+      `当前共 ${BANK.length} 题，其中 ${formulaCount} 题附带计算公式。`;
     return `
       <section class="hero">
         <div>
-          <h1>把题目、答案、知识点和公式放在一起</h1>
-          <p>当前共 ${BANK.length} 题：学习通作业 150 题、复习网站课堂题 ${META.bySource?.["复习网站课堂题"] || 0} 题、
-          简答/计算/案例专项 43 题；其中 ${formulaCount} 题附带计算公式。</p>
+          <h1>${escapeHtml(heroTitle)}</h1>
+          <p>${escapeHtml(heroText)}</p>
         </div>
         <div class="hero-actions">
           <button class="primary-btn" type="button" data-action="go-quiz">随机自测</button>
@@ -534,6 +613,7 @@
             ${item.formula ? `<span class="badge">含公式</span>` : ""}
           </div>
           <p class="question-text">${escapeHtml(item.question)}</p>
+          ${renderQuestionImages(item)}
           <div class="answer-panel ${quiz.revealed ? "is-visible" : ""}">
             ${quiz.revealed ? renderAnswerSections(item) : ""}
           </div>
@@ -728,6 +808,30 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function switchCourse(course) {
+    if (!COURSE_CONFIG[course] || course === state.course) return;
+    clearInterval(quizTimer);
+    state.course = course;
+    store.course = course;
+    store.settings = { ...defaultStore.settings };
+    store.lastQuiz = null;
+    state.category = "全部";
+    state.chapter = "全部";
+    state.source = "全部";
+    state.status = "all";
+    state.search = "";
+    state.showAll = false;
+    state.revealed = new Set();
+    state.browseLimit = PAGE_SIZE;
+    state.quiz = { phase: "setup" };
+    searchInput.value = "";
+    refreshCourseData();
+    saveStore();
+    render();
+    showToast(`已切换到${COURSE_CONFIG[course].label}`);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   function toggleItemFlag(id, flag) {
     const itemProgress = progressFor(id);
     itemProgress[flag] = !itemProgress[flag];
@@ -878,6 +982,10 @@
   }
 
   tabs.forEach((tab) => tab.addEventListener("click", () => switchView(tab.dataset.view)));
+
+  document.querySelectorAll("[data-course]").forEach((button) => {
+    button.addEventListener("click", () => switchCourse(button.dataset.course));
+  });
 
   searchInput.addEventListener("input", () => {
     state.search = searchInput.value.trim();

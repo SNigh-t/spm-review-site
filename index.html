@@ -3,20 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="软件项目管理期末分类题库、自测、错题本与快速复习">
-  <title>软件项目管理｜期末自测题库</title>
+  <meta id="metaDescription" name="description" content="计算机网络期末分类题库、教材原题详解、知识卡、自测与错题本">
+  <title>计算机网络｜期末复习题库</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2317365d'/%3E%3Ctext x='32' y='39' text-anchor='middle' font-size='20' font-family='Arial' font-weight='700' fill='white'%3ESPM%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="#browse" aria-label="返回题库">
-      <span class="brand-mark">SPM</span>
+      <span id="brandMark" class="brand-mark">NET</span>
       <span class="brand-copy">
-        <strong>软件项目管理</strong>
-        <small>期末自测题库</small>
+        <strong id="brandTitle">计算机网络</strong>
+        <small id="brandSubtitle">教材复习题库</small>
       </span>
     </a>
+
+    <div class="course-switch" role="group" aria-label="切换课程">
+      <button class="course-btn is-active" type="button" data-course="network" aria-pressed="true">计算机网络</button>
+      <button class="course-btn" type="button" data-course="spm" aria-pressed="false">软件项目管理</button>
+    </div>
 
     <label class="global-search">
       <span class="search-icon" aria-hidden="true">⌕</span>
@@ -50,13 +55,14 @@
   </main>
 
   <footer class="footer">
-    <p>题库来源：学习通前三章作业、复习提纲、16 次课课件与课堂练习。学习记录只保存在当前浏览器。</p>
+    <p id="footerSource">题库来源：《计算机网络教程（第 6 版 微课版）》与课程考试目录。学习记录只保存在当前浏览器。</p>
     <p>建议自测顺序：分类练习 → 随机抽题 → 错题重做 → 知识卡快速回顾。</p>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="questions.js"></script>
+  <script src="network-questions.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

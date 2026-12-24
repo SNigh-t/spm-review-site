@@ -51,13 +51,46 @@ button {
   top: 0;
   z-index: 40;
   display: grid;
-  grid-template-columns: auto minmax(260px, 1fr) auto;
+  grid-template-columns: auto auto minmax(240px, 1fr) auto;
   align-items: center;
   gap: 24px;
   padding: 14px clamp(18px, 4vw, 56px);
   color: #fff;
   background: linear-gradient(110deg, #122e50 0%, #17365d 48%, #0f5d68 100%);
   box-shadow: 0 8px 24px rgba(15, 35, 61, 0.18);
+}
+
+.course-switch {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.course-btn {
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 9px;
+  color: rgba(255, 255, 255, 0.76);
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.course-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.course-btn.is-active {
+  color: var(--navy);
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(8, 26, 50, 0.2);
 }
 
 .brand {
@@ -594,6 +627,27 @@ button {
   overflow-wrap: anywhere;
 }
 
+.question-figures {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.question-figure {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.question-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
 .answer-panel {
   display: none;
   margin-top: 14px;
@@ -875,6 +929,8 @@ button {
   margin: 0;
   color: #455164;
   font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .knowledge-card .formula-list {
@@ -957,16 +1013,23 @@ button {
 
 @media (max-width: 1080px) {
   .topbar {
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto auto 1fr;
   }
 
   .top-stats {
-    grid-column: 1 / -1;
+    grid-column: 3;
+    grid-row: 1;
     justify-content: flex-end;
   }
 
+  .global-search {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    max-width: none;
+  }
+
   .view-tabs {
-    top: 116px;
+    top: 145px;
   }
 
   .browse-layout {
@@ -982,11 +1045,14 @@ button {
   }
 
   .global-search {
+    grid-column: auto;
+    grid-row: auto;
     max-width: none;
   }
 
   .top-stats {
     grid-column: auto;
+    grid-row: auto;
     justify-content: space-between;
   }
 
