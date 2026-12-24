@@ -156,7 +156,11 @@
 
   function sourceClass(source) {
     if (["学习通作业", "教材课后习题", "教材原题"].includes(source)) return "source-official";
-    if (["复习网站课堂题", "高频重点题", "复习范围", "复习重点"].includes(source)) {
+    if (
+      ["复习网站课堂题", "高频重点题", "复习范围", "复习重点", "名词解释专项"].includes(
+        source,
+      )
+    ) {
       return "source-review";
     }
     return "source-curated";
