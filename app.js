@@ -71,6 +71,7 @@
   const defaultStore = {
     course: initialCourse,
     progress: {},
+    responses: {},
     lastQuiz: null,
     settings: {
       category: "全部",
@@ -93,6 +94,7 @@
             ? parsed.course
             : initialCourse,
         progress: parsed.progress && typeof parsed.progress === "object" ? parsed.progress : {},
+        responses: parsed.responses && typeof parsed.responses === "object" ? parsed.responses : {},
         lastQuiz: parsed.lastQuiz || null,
         settings: { ...defaultStore.settings, ...(parsed.settings || {}) },
       };
@@ -188,9 +190,114 @@
     );
   }
 
+  function parseOptions(text) {
+    const lines = String(text ?? "")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const firstIndex = lines.findIndex((line) => /^[A-F][.．、]\s*/.test(line));
+    if (firstIndex < 0) return { stem: lines.join("\n"), options: [] };
+    const options = [];
+    let current = null;
+    for (const line of lines.slice(firstIndex)) {
+      const match = line.match(/^([A-F])[.．、]\s*(.*)$/);
+      if (match) {
+        if (current) options.push(current);
+        current = { key: match[1], text: match[2].trim() };
+      } else if (current) {
+        current.text = current.text ? `${current.text}\n${line}` : line;
+      }
+    }
+    if (current) options.push(current);
+    return { stem: lines.slice(0, firstIndex).join("\n"), options };
+  }
+
+  function parseBlanks(answer) {
+    const matches = [
+      ...String(answer ?? "").matchAll(
+        /\((\d+)\)\s*(.*?)(?=\s*[；;]\s*\(\d+\)|$)/gs,
+      ),
+    ];
+    const values = matches
+      .map((match) => ({ index: Number(match[1]), value: match[2].trim() }))
+      .sort((a, b) => a.index - b.index)
+      .map((item) => item.value)
+      .filter(Boolean);
+    return values.length ? values : [String(answer ?? "").trim()].filter(Boolean);
+  }
+
+  function ensureInteraction(item) {
+    if (item.interactionKind) return item;
+    const subtype = String(item.subtype || "");
+    const category = String(item.category || "");
+    const parsed = parseOptions(item.question);
+    item.stem = parsed.stem || item.question;
+    item.options = parsed.options;
+    item.blanks = [];
+    item.correctKeys = [];
+
+    if (subtype.includes("排序")) {
+      item.interactionKind = "sort";
+      item.correctKeys = [...String(item.answer || "").replace(/[^A-F]/g, "")];
+      return item;
+    }
+    if (category === "填空" || subtype.includes("填空")) {
+      item.interactionKind = "fill";
+      item.blanks = parseBlanks(item.answer);
+      return item;
+    }
+    if (category === "选择" || subtype.includes("选择") || subtype.includes("判断")) {
+      if (!item.options.length && subtype.includes("判断")) {
+        item.options = [
+          { key: "A", text: "对" },
+          { key: "B", text: "错" },
+        ];
+      }
+      item.interactionKind =
+        subtype.includes("多选") || String(item.answer || "").replace(/[^A-F]/g, "").length > 1
+          ? "multiple"
+          : "single";
+      if (subtype.includes("判断")) {
+        item.correctKeys = [String(item.answer || "").trim() === "对" ? "A" : "B"];
+      } else {
+        item.correctKeys = [...String(item.answer || "").replace(/[^A-F]/g, "")];
+      }
+      return item;
+    }
+    item.interactionKind = "open";
+    return item;
+  }
+
+  function answerNormalize(value) {
+    return String(value ?? "")
+      .toLocaleLowerCase("zh-CN")
+      .replace(/[\s\p{P}\p{S}]/gu, "");
+  }
+
+  function freshResponse(item) {
+    return {
+      selected: [],
+      blanks: Array.isArray(item.blanks) ? item.blanks.map(() => "") : [],
+      openText: "",
+      checked: false,
+      correct: null,
+    };
+  }
+
+  function responseFor(id) {
+    const response = (store.responses[id] ||= {});
+    if (!Array.isArray(response.selected)) response.selected = [];
+    if (!Array.isArray(response.blanks)) response.blanks = [];
+    if (typeof response.openText !== "string") response.openText = "";
+    if (typeof response.checked !== "boolean") response.checked = false;
+    if (!("correct" in response)) response.correct = null;
+    return response;
+  }
+
   function refreshCourseData() {
     const config = COURSE_CONFIG[state.course] || COURSE_CONFIG.qa;
     BANK = config.bank;
+    BANK.forEach(ensureInteraction);
     KNOWLEDGE = config.knowledge;
     META = config.meta;
     CATEGORIES = [...new Set(BANK.map((item) => item.category).filter(Boolean))];
@@ -327,8 +434,184 @@
     `;
   }
 
+  function evaluateResponse(item, response) {
+    if (item.interactionKind === "open") return null;
+    if (item.interactionKind === "fill") {
+      return (
+        item.blanks.length === response.blanks.length &&
+        item.blanks.every(
+          (answer, index) =>
+            answerNormalize(answer) === answerNormalize(response.blanks[index]),
+        )
+      );
+    }
+    const selected = Array.isArray(response.selected) ? response.selected : [];
+    const correct = Array.isArray(item.correctKeys) ? item.correctKeys : [];
+    if (item.interactionKind === "sort") {
+      return selected.join("") === correct.join("");
+    }
+    return (
+      selected.length === correct.length &&
+      [...selected].sort().join("") === [...correct].sort().join("")
+    );
+  }
+
+  function recordItemOutcome(item, result) {
+    if (result === null) return;
+    const itemProgress = progressFor(item.id);
+    if (result) {
+      itemProgress.correct += 1;
+      itemProgress.lastResult = "correct";
+      itemProgress.wrong = false;
+    } else {
+      itemProgress.wrong = (itemProgress.wrong || 0) + 1;
+      itemProgress.lastResult = "wrong";
+      itemProgress.wrong = true;
+    }
+    itemProgress.updatedAt = new Date().toISOString();
+    saveStore();
+    updateTopStats();
+  }
+
+  function renderInteraction(item, response, scope) {
+    const checked = Boolean(response.checked);
+    const selected = Array.isArray(response.selected) ? response.selected : [];
+    const options = Array.isArray(item.options) ? item.options : [];
+    if (item.interactionKind === "open") {
+      return `
+        <div class="answer-workspace" data-interaction-id="${escapeHtml(item.id)}" data-scope="${scope}">
+          <label class="response-label">你的回答</label>
+          <textarea class="open-answer-input" data-response-text data-id="${escapeHtml(item.id)}"
+            data-scope="${scope}" placeholder="请先输入自己的答案，再提交查看参考答案…"
+            ${checked ? "disabled" : ""}>${escapeHtml(response.openText || "")}</textarea>
+          <div class="answer-action-row">
+            ${
+              checked
+                ? `<span class="result-note neutral">已提交，请对照下方参考答案自评</span>
+                   ${
+                     scope === "browse"
+                       ? `<button class="ghost-btn" type="button" data-action="retry-answer"
+                            data-id="${escapeHtml(item.id)}" data-scope="${scope}">重新作答</button>`
+                       : ""
+                   }`
+                : `<button class="primary-btn" type="button" data-action="check-answer"
+                     data-id="${escapeHtml(item.id)}" data-scope="${scope}">提交回答</button>`
+            }
+          </div>
+        </div>
+      `;
+    }
+    if (item.interactionKind === "fill") {
+      return `
+        <div class="answer-workspace" data-interaction-id="${escapeHtml(item.id)}" data-scope="${scope}">
+          <div class="blank-grid">
+            ${item.blanks
+              .map((answer, index) => {
+                const value = response.blanks?.[index] || "";
+                const stateClass = checked
+                  ? answerNormalize(value) === answerNormalize(answer)
+                    ? "is-correct"
+                    : "is-wrong"
+                  : "";
+                return `
+                  <label class="blank-input-wrap ${stateClass}">
+                    <span>第 ${index + 1} 空</span>
+                    <input type="text" value="${escapeHtml(value)}" data-fill-index="${index}"
+                      data-id="${escapeHtml(item.id)}" data-scope="${scope}"
+                      placeholder="请输入答案" ${checked ? "disabled" : ""}>
+                  </label>
+                `;
+              })
+              .join("")}
+          </div>
+          <div class="answer-action-row">
+            ${
+              checked
+                ? `<span class="result-note ${response.correct ? "correct" : "wrong"}">
+                     ${response.correct ? "回答正确" : "回答有误"}
+                   </span>
+                   ${
+                     scope === "browse"
+                       ? `<button class="ghost-btn" type="button" data-action="retry-answer"
+                            data-id="${escapeHtml(item.id)}" data-scope="${scope}">重新作答</button>`
+                       : ""
+                   }`
+                : `<button class="primary-btn" type="button" data-action="check-answer"
+                     data-id="${escapeHtml(item.id)}" data-scope="${scope}">检查答案</button>`
+            }
+          </div>
+        </div>
+      `;
+    }
+    const multiple = item.interactionKind === "multiple";
+    return `
+      <div class="answer-workspace" data-interaction-id="${escapeHtml(item.id)}" data-scope="${scope}">
+        <div class="answer-options" role="${multiple ? "group" : "radiogroup"}">
+          ${options
+            .map((option) => {
+              const isSelected = selected.includes(option.key);
+              const isCorrectOption = item.correctKeys.includes(option.key);
+              const order = item.interactionKind === "sort" ? selected.indexOf(option.key) : -1;
+              const stateClass = checked
+                ? isCorrectOption
+                  ? "is-correct"
+                  : isSelected
+                    ? "is-wrong"
+                    : ""
+                : isSelected
+                  ? "is-selected"
+                  : "";
+              return `
+                <button class="option-choice ${stateClass}" type="button"
+                  data-action="${item.interactionKind === "sort" ? "sort-option" : "choose-option"}"
+                  data-id="${escapeHtml(item.id)}" data-scope="${scope}"
+                  data-key="${escapeHtml(option.key)}" ${checked ? "disabled" : ""}>
+                  <span class="option-key">${escapeHtml(option.key)}</span>
+                  <span class="option-copy">${escapeHtml(option.text)}</span>
+                  ${
+                    order >= 0
+                      ? `<span class="sort-order">${order + 1}</span>`
+                      : ""
+                  }
+                </button>
+              `;
+            })
+            .join("")}
+        </div>
+        ${
+          item.interactionKind === "sort"
+            ? `<p class="interaction-hint">按正确顺序依次点击选项：${
+                selected.length ? escapeHtml(selected.join(" → ")) : "尚未选择"
+              }</p>`
+            : item.interactionKind === "multiple"
+              ? `<p class="interaction-hint">多选题：可选择多个选项</p>`
+              : ""
+        }
+        <div class="answer-action-row">
+          ${
+            checked
+              ? `<span class="result-note ${response.correct ? "correct" : "wrong"}">
+                   ${response.correct ? "回答正确" : "回答有误"}
+                 </span>
+                 ${
+                   scope === "browse"
+                     ? `<button class="ghost-btn" type="button" data-action="retry-answer"
+                          data-id="${escapeHtml(item.id)}" data-scope="${scope}">重新作答</button>`
+                     : ""
+                 }`
+              : `<button class="primary-btn" type="button" data-action="check-answer"
+                   data-id="${escapeHtml(item.id)}" data-scope="${scope}">提交答案</button>`
+          }
+        </div>
+      </div>
+    `;
+  }
+
   function renderQuestionCard(item, options = {}) {
-    const answerVisible = (options.showAll ?? state.showAll) || state.revealed.has(item.id);
+    ensureInteraction(item);
+    const response = responseFor(item.id);
+    const answerVisible =
+      (options.showAll ?? state.showAll) || state.revealed.has(item.id) || response.checked;
     const itemProgress = store.progress[item.id] || {};
     const classes = [
       "question-card",
@@ -363,17 +646,12 @@
           </div>
         </div>
         <div class="question-body">
-          <p class="question-text">${escapeHtml(item.question)}</p>
+          <p class="question-text">${escapeHtml(item.stem || item.question)}</p>
           ${renderQuestionImages(item)}
+          ${renderInteraction(item, response, "browse")}
           <div class="answer-panel ${answerVisible ? "is-visible" : ""}" data-answer-for="${escapeHtml(item.id)}">
             ${renderAnswerSections(item)}
           </div>
-          ${
-            answerVisible
-              ? ""
-              : `<div class="reveal-row"><button class="secondary-btn" type="button"
-                    data-action="reveal" data-id="${escapeHtml(item.id)}">查看答案与知识点</button></div>`
-          }
         </div>
       </article>
     `;
@@ -529,7 +807,7 @@
     app.innerHTML = `
       <section class="panel quiz-setup">
         <h1>随机自测</h1>
-        <p class="view-subtitle">选择题型、章节和来源后开始。每题先自行作答，再展开答案；展开后按实际掌握情况自评。</p>
+        <p class="view-subtitle">选择题型、章节和来源后开始。选择、判断、填空和排序题提交后自动判定；简答与综合题对照参考答案自评。</p>
         <div class="setup-grid">
           <div class="setup-field">
             <label for="quizCategory">题型</label>
@@ -595,11 +873,15 @@
       showToast("当前条件下没有可抽取的题目");
       return;
     }
+    pool.forEach(ensureInteraction);
     state.quiz = {
       phase: "running",
       pool,
       index: 0,
       revealed: false,
+      checked: false,
+      answerCorrect: null,
+      response: freshResponse(pool[0]),
       correct: 0,
       wrong: 0,
       wrongIds: [],
@@ -647,6 +929,8 @@
   function renderQuizStage() {
     const quiz = state.quiz;
     const item = quiz.pool[quiz.index];
+    ensureInteraction(item);
+    if (!quiz.response) quiz.response = freshResponse(item);
     const progress = Math.round(((quiz.index + (quiz.revealed ? 0.5 : 0)) / quiz.pool.length) * 100);
     app.innerHTML = `
       <section class="quiz-stage">
@@ -661,21 +945,30 @@
             <span class="badge ${sourceClass(item.source)}">${escapeHtml(item.source)}</span>
             ${item.formula ? `<span class="badge">含公式</span>` : ""}
           </div>
-          <p class="question-text">${escapeHtml(item.question)}</p>
+          <p class="question-text">${escapeHtml(item.stem || item.question)}</p>
           ${renderQuestionImages(item)}
+          ${renderInteraction(item, quiz.response, "quiz")}
           <div class="answer-panel ${quiz.revealed ? "is-visible" : ""}">
             ${quiz.revealed ? renderAnswerSections(item) : ""}
           </div>
           ${
-            quiz.revealed
-              ? `<div class="grade-row">
-                  <button class="grade-btn correct" type="button" data-action="grade-correct">答对了，下一题</button>
-                  <button class="grade-btn wrong" type="button" data-action="grade-wrong">答错了，加入错题本</button>
+            quiz.checked && quiz.answerCorrect !== null
+              ? `<div class="quiz-next-row">
+                  <span class="result-note ${quiz.answerCorrect ? "correct" : "wrong"}">
+                    ${quiz.answerCorrect ? "系统判定：回答正确" : "系统判定：回答有误，已加入错题本"}
+                  </span>
+                  <button class="primary-btn" type="button" data-action="next-question">
+                    ${quiz.index + 1 >= quiz.pool.length ? "查看自测结果" : "下一题"}
+                  </button>
                 </div>`
-              : `<div class="reveal-row">
-                  <button class="primary-btn" type="button" data-action="reveal-quiz">查看答案、知识点与公式</button>
-                  <button class="ghost-btn" type="button" data-action="quiz-exit">退出自测</button>
-                </div>`
+              : quiz.checked && quiz.answerCorrect === null
+                ? `<div class="grade-row">
+                    <button class="grade-btn correct" type="button" data-action="grade-correct">对照答案，我答对了</button>
+                    <button class="grade-btn wrong" type="button" data-action="grade-wrong">需要复习，加入错题本</button>
+                  </div>`
+                : `<div class="quiz-aux-row">
+                    <button class="ghost-btn" type="button" data-action="quiz-exit">退出自测</button>
+                  </div>`
           }
         </article>
       </section>
@@ -699,32 +992,90 @@
     render();
   }
 
-  function gradeCurrent(result) {
+  function recordCurrentQuizResult(result) {
     const quiz = state.quiz;
     const item = quiz.pool[quiz.index];
-    const itemProgress = progressFor(item.id);
-    const now = new Date().toISOString();
     if (result === "correct") {
       quiz.correct += 1;
-      itemProgress.correct += 1;
-      itemProgress.lastResult = "correct";
-      itemProgress.wrong = false;
+      recordItemOutcome(item, true);
     } else {
       quiz.wrong += 1;
       quiz.wrongIds.push(item.id);
-      itemProgress.wrong = (itemProgress.wrong || 0) + 1;
-      itemProgress.lastResult = "wrong";
-      itemProgress.wrong = true;
+      recordItemOutcome(item, false);
     }
-    itemProgress.updatedAt = now;
-    saveStore();
-    updateTopStats();
+  }
+
+  function advanceQuiz() {
+    const quiz = state.quiz;
     if (quiz.index + 1 >= quiz.pool.length) {
       finishQuiz();
       return;
     }
     quiz.index += 1;
     quiz.revealed = false;
+    quiz.checked = false;
+    quiz.answerCorrect = null;
+    ensureInteraction(quiz.pool[quiz.index]);
+    quiz.response = freshResponse(quiz.pool[quiz.index]);
+    render();
+  }
+
+  function gradeCurrent(result) {
+    recordCurrentQuizResult(result);
+    advanceQuiz();
+  }
+
+  function interactionResponse(id, scope) {
+    if (scope === "quiz") {
+      const item = state.quiz.pool?.[state.quiz.index];
+      if (!state.quiz.response) state.quiz.response = freshResponse(item);
+      return state.quiz.response;
+    }
+    return responseFor(id);
+  }
+
+  function submitInteraction(id, scope) {
+    const item =
+      scope === "quiz"
+        ? state.quiz.pool?.[state.quiz.index]
+        : BANK.find((candidate) => candidate.id === id);
+    if (!item) return;
+    ensureInteraction(item);
+    const response = interactionResponse(id, scope);
+    if (item.interactionKind === "fill" && response.blanks.some((value) => !String(value).trim())) {
+      showToast("请先填写全部空格");
+      return;
+    }
+    if (
+      ["single", "multiple", "sort"].includes(item.interactionKind) &&
+      (!Array.isArray(response.selected) || !response.selected.length)
+    ) {
+      showToast(item.interactionKind === "sort" ? "请按顺序选择选项" : "请先选择答案");
+      return;
+    }
+    if (item.interactionKind === "open" && !String(response.openText || "").trim()) {
+      showToast("请先输入自己的回答");
+      return;
+    }
+
+    const correct = evaluateResponse(item, response);
+    response.checked = true;
+    response.correct = correct;
+    if (scope === "quiz") {
+      state.quiz.checked = true;
+      state.quiz.revealed = true;
+      state.quiz.answerCorrect = correct;
+      if (correct !== null) {
+        recordCurrentQuizResult(correct ? "correct" : "wrong");
+        state.quiz.checked = true;
+        state.quiz.revealed = true;
+        state.quiz.answerCorrect = correct;
+      }
+    } else {
+      recordItemOutcome(item, correct);
+      store.responses[id] = response;
+      saveStore();
+    }
     render();
   }
 
@@ -949,6 +1300,62 @@
       switchView("quiz");
       return;
     }
+    if (action === "choose-option" || action === "sort-option") {
+      const scope = target.dataset.scope || "browse";
+      const item =
+        scope === "quiz"
+          ? state.quiz.pool?.[state.quiz.index]
+          : BANK.find((candidate) => candidate.id === id);
+      if (!item) return;
+      ensureInteraction(item);
+      const response = interactionResponse(id, scope);
+      if (response.checked) return;
+      const key = target.dataset.key;
+      if (action === "sort-option") {
+        const index = response.selected.indexOf(key);
+        if (index >= 0) response.selected.splice(index, 1);
+        else response.selected.push(key);
+      } else if (item.interactionKind === "multiple") {
+        const index = response.selected.indexOf(key);
+        if (index >= 0) response.selected.splice(index, 1);
+        else response.selected.push(key);
+      } else {
+        response.selected = [key];
+      }
+      if (scope === "browse") store.responses[id] = response;
+      saveStore();
+      render();
+      return;
+    }
+    if (action === "check-answer") {
+      submitInteraction(id, target.dataset.scope || "browse");
+      return;
+    }
+    if (action === "retry-answer") {
+      const scope = target.dataset.scope || "browse";
+      const item =
+        scope === "quiz"
+          ? state.quiz.pool?.[state.quiz.index]
+          : BANK.find((candidate) => candidate.id === id);
+      if (!item) return;
+      ensureInteraction(item);
+      const response = freshResponse(item);
+      if (scope === "quiz") {
+        state.quiz.response = response;
+        state.quiz.checked = false;
+        state.quiz.revealed = false;
+        state.quiz.answerCorrect = null;
+      } else {
+        store.responses[id] = response;
+        saveStore();
+      }
+      render();
+      return;
+    }
+    if (action === "next-question") {
+      if (state.quiz.checked && state.quiz.answerCorrect !== null) advanceQuiz();
+      return;
+    }
     if (action === "reveal") {
       state.revealed.add(id);
       const panel = document.querySelector(`[data-answer-for="${CSS.escape(id)}"]`);
@@ -1084,6 +1491,25 @@
   app.addEventListener("click", (event) => {
     const target = event.target.closest("[data-action]");
     if (target) handleAction(target);
+  });
+
+  app.addEventListener("input", (event) => {
+    const target = event.target;
+    const scope = target.dataset.scope || "browse";
+    const id = target.dataset.id;
+    if (!id) return;
+    const response = interactionResponse(id, scope);
+    if (target.matches("[data-fill-index]")) {
+      const index = Number(target.dataset.fillIndex);
+      if (!Array.isArray(response.blanks)) response.blanks = [];
+      response.blanks[index] = target.value;
+    } else if (target.matches("[data-response-text]")) {
+      response.openText = target.value;
+    } else {
+      return;
+    }
+    if (scope === "browse") store.responses[id] = response;
+    saveStore();
   });
 
   app.addEventListener("change", (event) => {
