@@ -45,7 +45,7 @@
       mark: "SPM",
       subtitle: "期末自测题库",
       footer:
-        "题库来源：学习通前三章作业、复习提纲、16 次课课件与课堂练习。学习记录只保存在当前浏览器。",
+        "题库来源：学习通第 1—10 章课后作业原题、官方答案与解析。学习记录只保存在当前浏览器。",
       bank: Array.isArray(window.QUESTION_BANK) ? window.QUESTION_BANK : [],
       knowledge: Array.isArray(window.KNOWLEDGE_CARDS) ? window.KNOWLEDGE_CARDS : [],
       meta: window.BANK_META || {},
