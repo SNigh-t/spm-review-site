@@ -2,6 +2,20 @@
   "use strict";
 
   const COURSE_CONFIG = {
+    qa: {
+      label: "软件质量保证与测试",
+      mark: "SQA",
+      subtitle: "第 8、6、3 章优先复习题库",
+      footer:
+        "题库来源：学习通学生版 PPT、10 份课程 PDF、13 项学习通作业与作业知识点总结。学习记录只保存在当前浏览器。",
+      bank: Array.isArray(window.QUALITY_ASSURANCE_QUESTION_BANK)
+        ? window.QUALITY_ASSURANCE_QUESTION_BANK
+        : [],
+      knowledge: Array.isArray(window.QUALITY_ASSURANCE_KNOWLEDGE_CARDS)
+        ? window.QUALITY_ASSURANCE_KNOWLEDGE_CARDS
+        : [],
+      meta: window.QUALITY_ASSURANCE_BANK_META || {},
+    },
     os: {
       label: "操作系统",
       mark: "OS",
@@ -37,6 +51,8 @@
       meta: window.BANK_META || {},
     },
   };
+  const requestedCourse = new URLSearchParams(window.location.search).get("course");
+  const initialCourse = COURSE_CONFIG[requestedCourse] ? requestedCourse : "qa";
   const STORAGE_KEY = "spm-review-site-v1";
   const PAGE_SIZE = 30;
   let BANK = [];
@@ -53,7 +69,7 @@
   const toast = document.getElementById("toast");
 
   const defaultStore = {
-    course: "os",
+    course: initialCourse,
     progress: {},
     lastQuiz: null,
     settings: {
@@ -71,7 +87,11 @@
     try {
       const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
       return {
-        course: COURSE_CONFIG[parsed.course] ? parsed.course : "os",
+        course: COURSE_CONFIG[requestedCourse]
+          ? requestedCourse
+          : COURSE_CONFIG[parsed.course]
+            ? parsed.course
+            : initialCourse,
         progress: parsed.progress && typeof parsed.progress === "object" ? parsed.progress : {},
         lastQuiz: parsed.lastQuiz || null,
         settings: { ...defaultStore.settings, ...(parsed.settings || {}) },
@@ -86,7 +106,7 @@
   let quizTimer = null;
 
   const state = {
-    course: store.course || "os",
+    course: store.course || "qa",
     view: validView(location.hash.slice(1)) || "browse",
     search: "",
     category: "全部",
@@ -156,11 +176,7 @@
 
   function sourceClass(source) {
     if (["学习通作业", "教材课后习题", "教材原题"].includes(source)) return "source-official";
-    if (
-      ["复习网站课堂题", "高频重点题", "复习范围", "复习重点", "名词解释专项"].includes(
-        source,
-      )
-    ) {
+    if (["复习网站课堂题", "高频重点题", "复习范围", "复习重点"].includes(source)) {
       return "source-review";
     }
     return "source-curated";
@@ -173,7 +189,7 @@
   }
 
   function refreshCourseData() {
-    const config = COURSE_CONFIG[state.course] || COURSE_CONFIG.os;
+    const config = COURSE_CONFIG[state.course] || COURSE_CONFIG.qa;
     BANK = config.bank;
     KNOWLEDGE = config.knowledge;
     META = config.meta;
