@@ -21,7 +21,7 @@
       mark: "OS",
       subtitle: "第1—5章复习题库",
       footer:
-        "题库来源：《计算机操作系统（第四版）》、课程复习范围与复习截图综合题。学习记录只保存在当前浏览器。",
+        "题库来源：《计算机操作系统（第四版）》、课程复习范围、复习截图及《操作系统 试卷》。学习记录只保存在当前浏览器。",
       bank: Array.isArray(window.OPERATING_SYSTEMS_QUESTION_BANK)
         ? window.OPERATING_SYSTEMS_QUESTION_BANK
         : [],
@@ -178,7 +178,16 @@
 
   function sourceClass(source) {
     if (["学习通作业", "教材课后习题", "教材原题"].includes(source)) return "source-official";
-    if (["复习网站课堂题", "高频重点题", "复习范围", "复习重点"].includes(source)) {
+    if (
+      [
+        "复习网站课堂题",
+        "高频重点题",
+        "复习范围",
+        "复习重点",
+        "名词解释专项",
+        "试卷原题",
+      ].includes(source)
+    ) {
       return "source-review";
     }
     return "source-curated";
