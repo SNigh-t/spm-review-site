@@ -79,6 +79,7 @@
     chapter: "全部",
     source: "全部",
     status: "all",
+    knowledgeType: "全部",
     showAll: false,
     revealed: new Set(),
     browseLimit: PAGE_SIZE,
@@ -348,11 +349,23 @@
     const heroText =
       META.heroText ||
       `当前共 ${BANK.length} 题，其中 ${formulaCount} 题附带计算公式。`;
+    const examPlan =
+      Array.isArray(META.examPlan) && META.examPlan.length
+        ? `<div class="exam-plan" aria-label="考试题型结构">
+            ${META.examPlan
+              .map(
+                (part) =>
+                  `<span><strong>${escapeHtml(part.label)}</strong>${escapeHtml(part.detail)}</span>`,
+              )
+              .join("")}
+          </div>`
+        : "";
     return `
       <section class="hero">
         <div>
           <h1>${escapeHtml(heroTitle)}</h1>
           <p>${escapeHtml(heroText)}</p>
+          ${examPlan}
         </div>
         <div class="hero-actions">
           <button class="primary-btn" type="button" data-action="go-quiz">随机自测</button>
@@ -739,14 +752,38 @@
   }
 
   function renderKnowledge() {
+    const availableTypes = ["选择", "填空", "简答", "计算", "综合"].filter((type) =>
+      KNOWLEDGE.some((card) => Array.isArray(card.questionTypes) && card.questionTypes.includes(type)),
+    );
     const cards = KNOWLEDGE.filter((card) => {
+      if (
+        state.knowledgeType !== "全部" &&
+        (!Array.isArray(card.questionTypes) || !card.questionTypes.includes(state.knowledgeType))
+      ) {
+        return false;
+      }
       const haystack = normalize([card.title, card.explanation, ...card.formulas, ...card.chapters].join(" "));
       return !state.search || normalize(state.search).split(/\s+/).filter(Boolean).every((term) => haystack.includes(term));
     });
     const formulaTotal = cards.reduce((total, card) => total + card.formulas.length, 0);
+    const typePills = availableTypes.length
+      ? `<div class="knowledge-type-filter">
+          <span>按题型看知识点</span>
+          <div class="category-pills">
+            ${["全部", ...availableTypes]
+              .map(
+                (type) =>
+                  `<button class="category-pill ${state.knowledgeType === type ? "is-active" : ""}" type="button"
+                    data-action="knowledge-type" data-type="${escapeHtml(type)}">${escapeHtml(type)}</button>`,
+              )
+              .join("")}
+          </div>
+        </div>`
+      : "";
     app.innerHTML = `
       <h1 class="view-heading">知识卡速览</h1>
-      <p class="view-subtitle">从全部题目中合并出 ${cards.length} 个知识点，共 ${formulaTotal} 条公式。搜索框可检索知识点和公式。</p>
+      <p class="view-subtitle">当前显示 ${cards.length} 个知识点、${formulaTotal} 条公式。搜索框可检索知识点和公式。</p>
+      ${typePills}
       <div class="knowledge-grid">
         ${
           cards.length
@@ -763,6 +800,7 @@
                       }
                       <div class="knowledge-meta">
                         <span class="badge">关联 ${card.count} 题</span>
+                        ${(card.questionTypes || []).map((type) => `<span class="badge type">${escapeHtml(type)}</span>`).join("")}
                         ${card.chapters.slice(0, 3).map((chapter) => `<span class="badge">${escapeHtml(chapter)}</span>`).join("")}
                       </div>
                     </article>
@@ -819,6 +857,7 @@
     state.chapter = "全部";
     state.source = "全部";
     state.status = "all";
+    state.knowledgeType = "全部";
     state.search = "";
     state.showAll = false;
     state.revealed = new Set();
@@ -851,6 +890,11 @@
     if (action === "category") {
       state.category = target.dataset.category;
       state.browseLimit = PAGE_SIZE;
+      render();
+      return;
+    }
+    if (action === "knowledge-type") {
+      state.knowledgeType = target.dataset.type || "全部";
       render();
       return;
     }

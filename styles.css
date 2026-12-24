@@ -415,6 +415,32 @@ button {
   font-size: 14px;
 }
 
+.exam-plan {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.exam-plan span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.84);
+  background: rgba(255, 255, 255, 0.09);
+  font-size: 11px;
+}
+
+.exam-plan strong {
+  color: #fff;
+  font-size: 12px;
+}
+
 .hero-actions {
   position: relative;
   z-index: 1;
@@ -650,7 +676,7 @@ button {
 
 .answer-panel {
   display: none;
-  margin-top: 14px;
+  margin-top: 9px;
   border-top: 1px dashed #c6d3e0;
 }
 
@@ -671,15 +697,17 @@ button {
 }
 
 .answer-section {
-  margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 11px;
+  margin-top: 7px;
+  padding: 8px 10px;
+  border-radius: 9px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  font-size: 16.5px;
+  line-height: 1.65;
 }
 
 .answer-section h4 {
-  margin: 0 0 5px;
+  margin: 0 0 3px;
   font-size: 12px;
   letter-spacing: 0.06em;
 }
@@ -909,6 +937,28 @@ button {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 15px;
+}
+
+.knowledge-type-filter {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 6px 20px rgba(23, 54, 93, 0.05);
+}
+
+.knowledge-type-filter > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.knowledge-type-filter .category-pills {
+  display: flex;
+  flex-wrap: wrap;
 }
 
 .knowledge-card {

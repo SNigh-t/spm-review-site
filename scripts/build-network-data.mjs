@@ -43,6 +43,20 @@ const chapterInfo = {
   },
 };
 
+const comprehensiveIds = new Set([
+  "1-3",
+  "3-31",
+  "3-41",
+  "4-21",
+  "4-27",
+  "4-28",
+  "4-29",
+  "4-30",
+  "4-33",
+  "4-47",
+  "6-12",
+]);
+
 const calculationIds = new Set([
   "1-10",
   "1-11",
@@ -55,18 +69,14 @@ const calculationIds = new Set([
   "3-6",
   "3-27",
   "3-30",
-  "3-31",
   "3-33",
   "3-34",
   "4-10",
   "4-18",
-  "4-21",
   "4-22",
   "4-26",
   "4-31",
   "4-32",
-  "4-33",
-  "6-12",
   "6-23",
 ]);
 
@@ -96,6 +106,209 @@ const formulas = {
   "6-12": "非持续串行 8 RTT；并行 4 RTT；持续非流水线 5 RTT；持续流水线 3 RTT",
   "6-23": "Base64：3 B→4 B；总长=编码长度+每行 CRLF",
 };
+
+const examTypeOrder = ["选择", "填空", "简答", "计算", "综合"];
+
+function examQuestion(id, category, source, question, answer, explanation, knowledgeTitle, knowledge, formula = "", images = []) {
+  return {
+    id: `NET-EXAM-${id}`,
+    category,
+    subtype: category,
+    chapter: 0,
+    chapterLabel: "考试题型专项",
+    source,
+    sourceDetail: `${source} · ${id}`,
+    question,
+    answer,
+    explanation,
+    url: "",
+    images,
+    knowledgeTitle,
+    knowledge,
+    formula,
+    priority: true,
+    priorityWeight: 3,
+    originalNumber: `EXAM-${id}`,
+  };
+}
+
+const selectionItems = [
+  examQuestion(
+    "选择-01",
+    "选择",
+    "题型专项",
+    "计算机网络中，IP 层向上提供的服务是（ ）。\nA. 面向连接、可靠交付\nB. 无连接、尽最大努力交付\nC. 进程到进程的可靠字节流\nD. 只提供物理线路连接",
+    "B",
+    "IP 是无连接的数据报服务，不保证可靠、有序或不丢包；可靠传输由 TCP 等高层协议负责。",
+    "IP 服务模型",
+    "IP 提供无连接、尽最大努力交付的数据报服务。",
+  ),
+  examQuestion(
+    "选择-02",
+    "选择",
+    "题型专项",
+    "按本教材约定，曼彻斯特编码中比特 1 和比特 0 的位中心跳变分别是（ ）。\nA. 1 上跳、0 下跳\nB. 1 不跳、0 上跳\nC. 1 下跳、0 上跳\nD. 1 和 0 都上跳",
+    "C",
+    "曼彻斯特编码每位中心都跳变；本教材规定 1 为高到低，即下跳，0 为低到高，即上跳。",
+    "曼彻斯特编码",
+    "1 为高→低，0 为低→高。",
+  ),
+  examQuestion(
+    "选择-03",
+    "选择",
+    "题型专项",
+    "有噪声信道的极限数据率应使用（ ）计算。\nA. 奈氏准则\nB. 香农公式\nC. 最短帧长公式\nD. 时延带宽积",
+    "B",
+    "香农公式把信噪比考虑在内：C=W log₂(1+S/N)。奈氏准则针对无噪声理想低通信道。",
+    "信道极限容量",
+    "香农公式 C=W log₂(1+S/N)。",
+    "C=W log₂(1+S/N)",
+  ),
+  examQuestion(
+    "选择-04",
+    "选择",
+    "题型专项",
+    "数据链路层采用 CRC 的主要作用是（ ）。\nA. 自动纠正所有比特错误\nB. 检出差错但不自动保证可靠传输\nC. 为帧分配 MAC 地址\nD. 防止网络拥塞",
+    "B",
+    "CRC 通过模 2 除法检测差错；发现错误通常丢弃，可靠传输还需要确认和重传。",
+    "CRC 差错检测",
+    "CRC 只能检错，发现错误后可交给高层或可靠机制处理。",
+  ),
+  examQuestion(
+    "选择-05",
+    "选择",
+    "题型专项",
+    "以太网交换机自学习 MAC 地址时，记录的是（ ）。\nA. 目的 MAC 与入接口\nB. 源 MAC 与入接口\nC. IP 地址与出接口\nD. 源端口号与目的端口号",
+    "B",
+    "交换机收到帧后先学习“源 MAC—入接口”，再用目的 MAC 查表决定转发或泛洪。",
+    "交换机自学习",
+    "交换机根据源 MAC 建立地址表，根据目的 MAC 转发。",
+  ),
+  examQuestion(
+    "选择-06",
+    "选择",
+    "题型专项",
+    "在 CSMA/CD 中，为保证发送站能在发送期间检测到最远端冲突，帧的发送时间应不小于（ ）。\nA. 单程传播时延 τ\nB. 往返传播时延 2τ\nC. RTT 的一半\nD. 排队时延",
+    "B",
+    "冲突信号从最远端返回需要往返时延 2τ，因此最短帧发送时间不小于 2τ。",
+    "CSMA/CD 最短帧",
+    "最短帧长 Lmin=2τR。",
+    "Lmin=2τR",
+  ),
+  examQuestion(
+    "选择-07",
+    "选择",
+    "题型专项",
+    "ARP 查询和 ARP 响应通常分别使用（ ）。\nA. 单播、广播\nB. 广播、单播\nC. 广播、广播\nD. 任播、组播",
+    "B",
+    "请求方不知道目标 MAC，只能广播询问；目标主机已经知道请求方 MAC，使用单播回答。",
+    "ARP",
+    "ARP 请求广播，ARP 响应单播。",
+  ),
+  examQuestion(
+    "选择-08",
+    "选择",
+    "题型专项",
+    "IPv4 分片时，除最后一片外，每片的数据长度必须是（ ）的整数倍。\nA. 4 B\nB. 8 B\nC. 16 B\nD. 64 B",
+    "B",
+    "片偏移字段以 8 B 为单位，因此除最后一片外的分片数据长度必须是 8 B 的整数倍。",
+    "IPv4 分片",
+    "片偏移单位是 8 B，分片数据除最后一片外也要按 8 B 对齐。",
+  ),
+  examQuestion(
+    "选择-09",
+    "选择",
+    "题型专项",
+    "要让多台使用私有地址的主机同时共用一个全球 IP，NAT 路由器应使用（ ）。\nA. 只转换 IP\nB. 同时转换 IP 和端口\nC. 只转换 MAC\nD. 只转换 TTL",
+    "B",
+    "NAPT 同时转换源 IP 和源端口，用不同端口区分多台内部主机。",
+    "NAPT",
+    "NAPT 使用“全球 IP+不同端口”区分多台内网主机。",
+  ),
+  examQuestion(
+    "选择-10",
+    "选择",
+    "题型专项",
+    "主机向本地域名服务器查询，本地域名服务器再向根、顶级和权威服务器逐级查询，这两个阶段通常分别是（ ）。\nA. 迭代、递归\nB. 递归、迭代\nC. 都是递归\nD. 都是迭代",
+    "B",
+    "主机把完整解析任务交给本地域名服务器，属于递归查询；本地服务器逐级获取下一步服务器地址，属于迭代查询。",
+    "DNS 查询",
+    "主机到本地通常递归，本地向上通常迭代。",
+  ),
+];
+
+const fillItems = [
+  ["填空-01", "发送时延的计算公式是____。", "数据长度/发送速率（L/R）", "发送时延由数据量和发送速率决定。", "发送时延", "发送时延=L/R", "L/R"],
+  ["填空-02", "传播时延的计算公式是____。", "信道长度/传播速率（D/v）", "传播时延由距离和媒体传播速率决定，与带宽无关。", "传播时延", "传播时延=D/v", "D/v"],
+  ["填空-03", "无噪声理想低通信道的奈氏准则为____。", "C=2W log₂V", "W 是带宽，V 是每个码元可取的状态数。", "奈氏准则", "C=2W log₂V", "C=2W log₂V"],
+  ["填空-04", "有噪声信道的香农公式为____。", "C=W log₂(1+S/N)", "香农公式同时考虑带宽和信噪比。", "香农公式", "C=W log₂(1+S/N)", "C=W log₂(1+S/N)"],
+  ["填空-05", "曼彻斯特编码中，比特 1 在码元中心发生____跳变。", "高电平到低电平（下跳变）", "本教材规定 1 下跳、0 上跳。", "曼彻斯特编码", "1 下跳、0 上跳"],
+  ["填空-06", "按固定时隙划分信道并分配给不同用户的技术是____。", "时分复用 TDM", "TDM 将时间划成周期时隙。", "信道复用", "TDM 按时隙复用"],
+  ["填空-07", "在同一根光纤中复用多个不同波长光载波的技术是____。", "波分复用 WDM", "WDM 本质上是光的频分复用。", "信道复用", "WDM 按波长复用"],
+  ["填空-08", "CRC 采用____运算求余数。", "模 2 运算（异或）", "模 2 除法不进位、不借位。", "CRC", "模 2 运算即异或"],
+  ["填空-09", "普通以太网帧的最小长度是____字节。", "64 B", "最短帧长由争用期决定；普通以太网帧长为64～1518 B。", "以太网帧", "普通以太网帧长64～1518 B"],
+  ["填空-10", "交换机建立 MAC 地址表时学习的是帧的____地址。", "源 MAC", "交换机先学习源 MAC—入接口，再查目的 MAC。", "交换机自学习", "按源 MAC 学习"],
+  ["填空-11", "802.11 中用于预约信道的两个控制帧是____。", "RTS 和 CTS", "发送站发 RTS，AP 回 CTS，其他站按持续期设置 NAV。", "无线局域网", "RTS/CTS 预约信道"],
+  ["填空-12", "CIDR 中，网络地址等于 IP 地址与子网掩码进行____运算。", "按位与 AND", "逐位 AND 后主机位为0。", "CIDR", "IP AND 掩码"],
+  ["填空-13", "路由器转发分组时采用____作为选路原则。", "最长前缀匹配", "匹配项中前缀越长越具体。", "路由转发", "最长前缀匹配"],
+  ["填空-14", "私有地址块包括 10/8、172.16/12 和____。", "192.168/16", "这三段地址不在公网路由。", "私有地址", "10/8、172.16/12、192.168/16"],
+  ["填空-15", "ARP 请求使用____帧发送。", "广播", "请求方不知道目标 MAC；响应则使用单播。", "ARP", "ARP 请求广播、响应单播"],
+  ["填空-16", "IPv4 片偏移字段的单位是____字节。", "8 B", "片偏移数值等于字节偏移量除以8。", "IPv4 分片", "片偏移单位8 B"],
+  ["填空-17", "IPv6 地址长度为____位。", "128 位", "IPv6 固定首部长40 B，地址128位。", "IPv6", "IPv6 地址128位"],
+  ["填空-18", "DNS 中，主机向本地域名服务器通常使用____查询。", "递归", "本地服务器再向上通常使用迭代查询。", "DNS", "主机到本地递归，本地向上迭代"],
+  ["填空-19", "发送邮件使用____协议，读取邮件可使用 POP3 或 IMAP。", "SMTP", "SMTP 推邮件；POP3/IMAP 读取邮件。", "电子邮件", "SMTP 发送，POP3/IMAP 读取"],
+  ["填空-20", "DHCP 四步过程的英文首字母顺序是____。", "DORA（Discover、Offer、Request、ACK）", "客户先广播发现，再接受方案、请求和确认。", "DHCP", "Discover→Offer→Request→ACK"],
+].map(([id, question, answer, explanation, title, knowledge, formula]) =>
+  examQuestion(id, "填空", "题型专项", question, answer, explanation, title, knowledge, formula),
+);
+
+const extraComprehensiveItems = [
+  examQuestion(
+    "综合-IP-01",
+    "综合",
+    "课本例题·IP规划与设计",
+    `【课本例4-3】假定某 ISP 已拥有地址块 206.0.64.0/18。某大学从该 ISP 获得地址块 206.0.68.0/22，并需要分配给各系。若一系有 500 台主机，二系有 250 台主机，三系和四系各有 100 台主机，试给每个系分配 CIDR 地址块。若一系和二系还需要将所得地址块各自平均分配给 4 个实验室，三系和四系需要将所得地址块各自平均分配给 2 个实验室，请给出最后各 CIDR 地址块的网络前缀。`,
+    `（1）一系需要 500+2=502 个地址，取 /23：206.0.68.0/23；二系取 /24：206.0.70.0/24；三系、 四系各取 /25：206.0.71.0/25、206.0.71.128/25。
+（2）一系 /23 平均分成 4 个 /25：206.0.68.0/25、206.0.68.128/25、206.0.69.0/25、206.0.69.128/25。二系 /24 平均分成 4 个 /26：206.0.70.0/26、206.0.70.64/26、206.0.70.128/26、206.0.70.192/26。三系 /25 分成 2 个 /26：206.0.71.0/26、206.0.71.64/26。四系 /25 分成 2 个 /26：206.0.71.128/26、206.0.71.192/26。`,
+    "先根据主机数加2确定最小地址块，再把大块分成等大的小块；每个子块必须按自身大小对齐。",
+    "IP 地址规划与设计",
+    "地址块需覆盖主机、网络地址和广播地址；VLSM 先分配大需求，再划分小需求。",
+    "2^h ≥ 主机数+2",
+  ),
+  examQuestion(
+    "综合-IP-02",
+    "综合",
+    "综合题专项·IP地址规划",
+    `某公司获得地址块 192.168.10.0/24，需要给三个部门分配地址，各需要约 100、50、20 台主机，并为两条路由器点对点链路各预留一个 /30。请给出一种合理的 VLSM 方案；说明每个地址块的掩码、可用主机范围，并指出剩余地址。`,
+    `100 台需要 /25（126 个可用地址）：192.168.10.0/25，主机范围 .1～.126；50 台需要 /26（62 个可用）：192.168.10.128/26，主机范围 .129～.190；20 台需要 /27（30 个可用）：192.168.10.192/27，主机范围 .193～.222。两条点对点链路可用 192.168.10.224/30、192.168.10.228/30。剩余 192.168.10.232/29 尚未分配。`,
+    "先满足较大地址块并使起点对齐；每个普通子网减去网络地址和广播地址。",
+    "VLSM 地址规划",
+    "先确定每个需求所需前缀，再按地址块大小对齐分配。",
+    "/25 有126个可用主机；/26 有62个；/27 有30个；/30 有2个",
+  ),
+  examQuestion(
+    "综合-原理-01",
+    "综合",
+    "综合题专项·网络原理分析",
+    `主机 A 的地址为 192.168.1.10/24，主机 B 的地址为 10.0.0.20/24，中间通过路由器 R 连接。R 的两个接口分别为 192.168.1.1/24 和 10.0.0.1/24。请分析 A 向 B 发送 IP 数据报时：源、目的 IP 地址怎样变化；A、R 和最后一段链路分别需要解析谁的 MAC；数据链路层的源、目的 MAC 怎样变化；TTL 发生了什么变化。`,
+    `IP 数据报的源 IP 始终为192.168.1.10，目的 IP 始终为10.0.0.20。A 先发现目的网络不在本地，于是用 ARP 解析默认路由器接口192.168.1.1的 MAC；帧地址为“源=A的MAC，目的=R接口192.168.1.1的MAC”。路由器 R 收帧后拆去链路层首部，将 TTL 至少减1、重新计算首部检验和，再按10.0.0.0/24从另一接口转发；R 解析 B 的 MAC，新的帧为“源=R接口10.0.0.1的MAC，目的=B的MAC”。IP 地址负责端到端，MAC 地址只负责每一段链路。`,
+    "跨网络时 IP 地址端到端保持不变，MAC 地址逐跳更换；ARP 在每一段链路上解析下一跳设备的硬件地址。",
+    "端到端寻址与逐跳寻址",
+    "IP 地址标识端到端接口，MAC 地址决定当前链路的下一跳交付。",
+    "同一数据报跨网时：源/目的IP不变；MAC逐跳改变；TTL逐路由器减1",
+  ),
+  examQuestion(
+    "综合-原理-02",
+    "综合",
+    "综合题专项·网络原理分析",
+    `用户用浏览器访问 www.example.com。请按通信过程说明：DNS、TCP、IP、ARP、HTTP、以太网分别在做什么，并解释为什么 IP 是不可靠交付而 HTTP 仍能获得可靠页面。`,
+    `浏览器先通过 DNS 把域名解析为 IP；随后 HTTP 客户与 Web 服务器建立 TCP 连接并发送 HTTP 请求。TCP 提供进程到进程的可靠字节流，通过序号、确认、重传和流量控制保证数据完整；TCP 报文交给 IP 后封装成 IP 数据报，IP 负责跨网转发但不保证可靠；在每一段局域网中，ARP 把下一跳 IP 解析为 MAC，以太网帧负责当前链路的帧传递。服务器的 HTTP 响应沿原连接返回，浏览器解析 HTML 并继续请求图片等对象。可靠性由 TCP 端到端提供，而不是由 IP 或以太网提供。`,
+    "分层体系把可靠传输、端到端寻址、逐跳转发和链路交付分开，各层只负责自己的功能。",
+    "网络分层与访问流程",
+    "DNS 定位服务器；HTTP 规定应用交互；TCP 保证可靠字节流；IP 负责跨网交付；ARP 和以太网负责每一段链路。",
+    "HTTP over TCP，TCP over IP；IP/以太网不保证端到端可靠",
+  ),
+];
 
 function stripInlineMarkdown(text) {
   return String(text)
@@ -319,10 +532,12 @@ const baseItems = fullQuestions.map((question) => {
   const topic = topicFor(question.id, question.question);
   const isPriority = priority.result.has(question.id);
   const isCalculation = calculationIds.has(question.id);
+  const isComprehensive = comprehensiveIds.has(question.id);
+  const category = isComprehensive ? "综合" : isCalculation ? "计算" : "简答";
   return {
     id: `NET-${question.id}`,
-    category: isCalculation ? "计算综合" : "概念简答",
-    subtype: isCalculation ? "计算综合" : "概念简答",
+    category,
+    subtype: category,
     chapter,
     chapterLabel: info.label,
     source: isPriority ? "高频重点题" : "教材课后习题",
@@ -336,15 +551,24 @@ const baseItems = fullQuestions.map((question) => {
     knowledge: topic.knowledge,
     formula: formulas[question.id] || "",
     priority: isPriority,
+    priorityWeight: isPriority ? 2 : 1,
     originalNumber: question.id,
   };
 });
 
-const itemById = new Map(baseItems.map((item) => [item.originalNumber, item]));
-const orderedItems = [
-  ...priority.order.map((id) => itemById.get(id)).filter(Boolean),
-  ...baseItems.filter((item) => !priority.result.has(item.originalNumber)),
+const allItems = [
+  ...selectionItems,
+  ...fillItems,
+  ...baseItems,
+  ...extraComprehensiveItems,
 ];
+const orderedItems = allItems.sort((left, right) => {
+  const typeDiff = examTypeOrder.indexOf(left.category) - examTypeOrder.indexOf(right.category);
+  if (typeDiff !== 0) return typeDiff;
+  const priorityDiff = (right.priorityWeight || 0) - (left.priorityWeight || 0);
+  if (priorityDiff !== 0) return priorityDiff;
+  return 0;
+});
 
 function countBy(items, field) {
   return items.reduce((result, item) => {
@@ -379,7 +603,7 @@ function buildKnowledgeCards(markdown) {
   let inChapter = false;
   let chapterQuestionCount = 0;
 
-  const chapterCounts = countBy(baseItems, "chapterLabel");
+  const chapterCounts = countBy(orderedItems, "chapterLabel");
   const pushSub = () => {
     if (!subTitle || !rawBuffer.join("\n").trim()) return;
     const explanation = markdownToText(rawBuffer.join("\n"));
@@ -456,7 +680,29 @@ function buildKnowledgeCards(markdown) {
   return cards;
 }
 
-const knowledgeCards = buildKnowledgeCards(knowledgeMarkdown);
+function questionTypesForCard(card) {
+  const title = card.title;
+  if (/公式|高频|主线|易错|清单|顺序/.test(title)) return examTypeOrder;
+  const types = new Set(["选择", "填空", "简答"]);
+  if (
+    /性能指标|信道极限容量|CSMA\/CD|IPv4|IP 数据报|HTTP|Base64|地址规划|公式/.test(title)
+  ) {
+    types.add("计算");
+  }
+  if (
+    /体系结构|电路交换|信道极限|CSMA\/CD|交换机|无线局域网|ARP|IPv4|IP 数据报|ICMP|路由|路由器|VPN|NAT|IPv6|DNS|HTTP|电子邮件|FTP|DHCP/.test(
+      title,
+    )
+  ) {
+    types.add("综合");
+  }
+  return examTypeOrder.filter((type) => types.has(type));
+}
+
+const knowledgeCards = buildKnowledgeCards(knowledgeMarkdown).map((card) => ({
+  ...card,
+  questionTypes: questionTypesForCard(card),
+}));
 const meta = {
   total: orderedItems.length,
   priorityCount: priority.order.length,
@@ -466,8 +712,15 @@ const meta = {
   byChapter: countBy(orderedItems, "chapterLabel"),
   knowledgeCards: knowledgeCards.length,
   generatedAt: "2026-12-24",
-  heroTitle: "把教材原题、详细答案和知识点放在一起",
-  heroText: `当前共 ${orderedItems.length} 道教材习题，其中 ${priority.order.length} 道最可能考的重点题带详细解析，另有 ${knowledgeCards.length} 张知识卡和 ${orderedItems.filter((item) => item.formula).length} 条公式速查。`,
+  heroTitle: "按考试题型复习：知识点、题目、答案集中训练",
+  heroText: `共 ${orderedItems.length} 题：选择 10 题、填空 20 题，并按简答、计算、综合组织教材习题。综合题重点覆盖 IP 地址规划与设计、网络原理理解与分析。`,
+  examPlan: [
+    { label: "选择题", detail: "10 道" },
+    { label: "填空题", detail: "20 分" },
+    { label: "简答题", detail: "25 分" },
+    { label: "计算题", detail: "15 分" },
+    { label: "综合题", detail: "30 分 · IP规划与设计 / 网络原理分析" },
+  ],
 };
 
 const output = `window.NETWORK_QUESTION_BANK = ${JSON.stringify(orderedItems, null, 2)};\n\nwindow.NETWORK_KNOWLEDGE_CARDS = ${JSON.stringify(knowledgeCards, null, 2)};\n\nwindow.NETWORK_BANK_META = ${JSON.stringify(meta, null, 2)};\n`;
