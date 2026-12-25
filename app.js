@@ -434,7 +434,11 @@
           .map(
             (src, index) => `
               <figure class="question-figure">
-                <img src="${escapeHtml(src)}" alt="${escapeHtml(item.originalNumber || item.id)} 教材原图 ${index + 1}" loading="lazy">
+                <a class="question-figure-link" href="${escapeHtml(src)}" target="_blank" rel="noreferrer"
+                   aria-label="查看第 ${index + 1} 张原图">
+                  <img src="${escapeHtml(src)}" alt="${escapeHtml(item.originalNumber || item.id)} 题图 ${index + 1}" loading="lazy">
+                </a>
+                <figcaption>点击图片可查看原尺寸</figcaption>
               </figure>
             `,
           )

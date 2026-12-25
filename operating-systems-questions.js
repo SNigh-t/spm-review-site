@@ -31,7 +31,9 @@ window.OPERATING_SYSTEMS_QUESTION_BANK = [
     "answer": "物理地址=8192+100=8292；第2段合法偏移为0～499，w≥500会触发段越界中断。",
     "explanation": "第一步检查段号：段表只有0～3号段，s=2合法。\n第二步查第2段：段长len=500，基址base=8K=8192；w=100<500，偏移合法。\n第三步：物理地址=base+w=8192+100=8292。\n第2段从8192开始，到8192+500=8692结束（末尾边界不包含），所以合法偏移0～499；w=500、w=8192等均越界。\n同一段表跟练：(0,100)→6144+100=6244；(1,600)因600不小于段长600而越界；(3,199)→9200+199=9399；(4,0)因段号不在0～3内而越界。",
     "url": "",
-    "images": [],
+    "images": [
+      "assets/os/segmentation-figure-4-20.png"
+    ],
     "knowledgeTitle": "分段地址变换",
     "knowledge": "分段按程序逻辑结构划分，大小不等，段对程序员可见。逻辑地址是(段号s,段内偏移w)。必须先检查段号，再检查w<段长，最后用物理地址=段基址+w。",
     "formula": "0≤s<段表长度\nw<段长\n物理地址=段基址+w\n1K=1024B",
@@ -51,7 +53,9 @@ window.OPERATING_SYSTEMS_QUESTION_BANK = [
     "answer": "T0安全，安全序列可取P1→P3→P4→P2→P0；P1请求(1,0,2)可分配；P4请求(3,3,0)因当前A类资源不足而等待；在P1分配完成后，P0请求(0,2,0)试分配会导致不安全，因此拒绝。",
     "explanation": "先算Need=Max-Allocation：P0(7,4,3)、P1(1,2,2)、P2(6,0,0)、P3(0,1,1)、P4(4,3,1)。\n(1)Work=(3,3,2)：P1完成→(5,3,2)；P3完成→(7,4,3)；P4完成→(7,4,5)；P2完成→(10,4,7)；P0完成→(10,5,7)，故安全。\n(2)P1请求(1,0,2)同时不超过Need1与Available。试分配后Available=(2,3,0)，Allocation1=(3,0,2)，Need1=(0,2,0)；仍存在安全序列P1→P3→P4→P2→P0，所以可立即分配。\n(3)在P1分配后Available=(2,3,0)。P4请求(3,3,0)虽不超过Need4=(4,3,1)，但A类请求3大于可用2，必须等待。\n(4)对P0请求(0,2,0)试分配：Available=(2,1,0)，Allocation0=(0,3,0)，Need0=(7,2,3)。此时没有任何进程满足Need≤Work，系统不安全，必须撤销试分配并拒绝请求。",
     "url": "",
-    "images": [],
+    "images": [
+      "assets/os/banker-figure-3-15.png"
+    ],
     "knowledgeTitle": "银行家算法",
     "knowledge": "银行家算法在每次分配前进行试分配和安全性检查。Need=Max-Allocation；请求须同时满足Request≤Need和Request≤Available；安全状态存在使所有进程最终完成的序列，不安全状态可能发展为死锁。",
     "formula": "Need=Max-Allocation\nRequest≤Need且Request≤Available\n试分配：Available-=Request；Allocation+=Request；Need-=Request\n完成进程：Work+=Allocation",
@@ -91,7 +95,9 @@ window.OPERATING_SYSTEMS_QUESTION_BANK = [
     "answer": "Need依次为P0(8,4,4)、P1(2,2,3)、P2(6,0,1)、P3(1,1,2)、P4(5,3,3)。系统安全，一个安全序列为P1→P2→P3→P4→P0。P1请求(1,1,1)可立即分配；之后P4请求(4,1,2)，A类资源需4而当前可用仅3，不能分配。",
     "explanation": "Need=Max-Allocation，得到：P0(8,4,4)、P1(2,2,3)、P2(6,0,1)、P3(1,1,2)、P4(5,3,3)。\n初始Work=(4,2,4)：P1完成→(7,2,5)；P2完成→(11,2,7)；P3完成→(13,4,8)；P4完成→(13,5,11)；P0完成→(13,7,11)，故安全。\nP1请求(1,1,1)≤Need1(2,2,3)，且≤Available(4,2,4)。试分配后Available=(3,1,3)，Allocation1=(4,1,2)，Need1=(1,1,2)。安全性序列仍可取P1→P2→P3→P4→P0，因此可以分配。\n在P1请求满足后，Available=(3,1,3)。P4请求(4,1,2)虽然≤Need4(5,3,3)，但A类Request=4＞Available=3，因此不能立即分配，应等待。",
     "url": "",
-    "images": [],
+    "images": [
+      "assets/os/banker-review-table.png"
+    ],
     "knowledgeTitle": "银行家算法安全性检查",
     "knowledge": "安全性算法从Work=Available出发，反复寻找Need≤Work且未完成的进程；进程完成后把它的Allocation全部加回Work。安全序列不唯一，但必须逐步验证。",
     "formula": "Need=Max-Allocation\n试分配后：Available-=Request；Allocation+=Request；Need-=Request\n安全判定：反复找Need≤Work，随后Work+=Allocation",
@@ -111,7 +117,9 @@ window.OPERATING_SYSTEMS_QUESTION_BANK = [
     "answer": "3000B：页号1、偏移952，物理块2，物理地址5048B。7000B：页号3、偏移856，状态位0，发生缺页中断。EAT=164。FIFO缺页9次、75%；LRU缺页7次、约58.33%。LRU按过去最久未使用淘汰，OPT按未来最久不用淘汰，OPT不可实际实现但作为最优基准。",
     "explanation": "(1)P=⌊3000/2048⌋=1；d=3000 mod 2048=952；页1→块2，所以PA=2×2048+952=5048B。7000B时P=3、d=856；页3状态位0，产生缺页中断：保存现场→查合法性→找空闲块或淘汰一页→脏页写回→调入页3→更新页表和快表→重新执行原指令。\n(2)命中耗时20+120=140；未命中耗时20+120+120=260；EAT=0.8×140+0.2×260=164。\n(3)FIFO：每次命中不调整队列。缺页在第1,2,3,4,6,7,9,10,11次，共9次，缺页率9/12=75%。\nLRU：每次命中后把该页移到“最近使用”一端。缺页在第1,2,3,4,6,9,11次，共7次，缺页率7/12≈58.33%。\n(4)FIFO淘汰最早进入内存的页；LRU淘汰过去最久未使用的页，利用时间局部性；OPT淘汰未来最久不用或永不再用的页。OPT需要预知未来，实际无法实现，但能给出理论最低缺页率。",
     "url": "",
-    "images": [],
+    "images": [
+      "assets/os/request-paging-table.png"
+    ],
     "knowledgeTitle": "请求分页、EAT与页面置换",
     "knowledge": "请求分页在访问页不在内存时触发缺页中断，调入后重新执行原指令。LRU看过去、OPT看未来、FIFO看进入内存的先后；修改页被淘汰时需要写回。",
     "formula": "P=⌊A/L⌋，d=A mod L\n物理地址=物理块号×L+d\nEAT=命中率×(快表+内存)+(1-命中率)×(快表+2×内存)\n缺页率=缺页次数÷总访问次数",
@@ -1890,7 +1898,9 @@ window.OPERATING_SYSTEMS_QUESTION_BANK = [
     "answer": "T0安全，安全序列可取P5→P3→P4→P2→P1。P4请求(2,0,1)可实现，试分配后仍安全。此后P1请求(0,2,0)不能分配，因为试分配后没有任何进程能以当前可用资源完成，系统进入不安全状态。",
     "explanation": "先算Need：P1(13,4,7)、P2(7,3,4)、P3(0,0,6)、P4(2,2,1)、P5(1,1,0)。\n(1)Work=(2,3,3)：P5完成→(5,4,7)；P3完成→(9,4,12)；P4完成→(11,4,16)；P2完成→(15,4,18)；P1完成→(17,5,20)，安全序列P5→P3→P4→P2→P1。\n(2)P4请求(2,0,1)≤Need4且≤Available。试分配后Available=(0,3,2)，Allocation4=(4,0,5)，Need4=(0,2,0)。Work=(0,3,2)：P4完成→(4,3,7)；P5完成→(7,4,11)；P3完成→(11,4,16)；P2完成→(15,4,18)；P1完成，安全，可分配。\n(3)此时若P1请求(0,2,0)，试分配后Available=(0,1,2)，Allocation1=(2,3,2)，Need1=(13,2,7)。各进程Need都不满足Work：(0,0,6)缺C、(1,1,0)缺A、(0,2,0)缺B，其他进程更不满足，因此不安全，不能分配并应回滚。",
     "url": "",
-    "images": [],
+    "images": [
+      "assets/os/exam-banker-table.png"
+    ],
     "knowledgeTitle": "银行家算法综合应用",
     "knowledge": "安全性判断必须从Available出发反复模拟完成并释放Allocation；每次请求都要经过需求、可用性和安全性三重检查。",
     "formula": "Need=Max-Allocation\n试分配：Available-=Request；Allocation+=Request；Need-=Request\n完成后：Work+=Allocation",

@@ -668,11 +668,25 @@ button {
   background: #fff;
 }
 
+.question-figure-link {
+  display: block;
+  cursor: zoom-in;
+}
+
 .question-figure img {
   display: block;
   max-width: 100%;
   height: auto;
   margin: 0 auto;
+}
+
+.question-figure figcaption {
+  padding: 7px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  background: #f8fafc;
+  font-size: 12px;
+  text-align: center;
 }
 
 .answer-panel {
