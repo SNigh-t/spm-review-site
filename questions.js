@@ -1384,193 +1384,6 @@ window.QUESTION_BANK = [
     "formula": ""
   },
   {
-    "id": "L1-47",
-    "category": "综合",
-    "subtype": "排序",
-    "chapter": 1,
-    "chapterLabel": "第1章 软件项目管理概述",
-    "source": "学习通作业",
-    "sourceDetail": "第1章课后作业 · 原题 47",
-    "question": "请将项目生命周期的四个阶段按时间先后顺序排列。\nA.\n组织与准备\nB.\n结束\nC.\n启动\nD.\n执行",
-    "answer": "CADB",
-    "explanation": "教材四阶段依次为启动、组织与准备、执行（含监控）、结束，各自的核心成果分别是项目章程与干系人登记册、项目管理计划、验收的可交付成果、最终产品、服务或成果，故为 CADB。",
-    "url": "",
-    "interactionKind": "sort",
-    "stem": "请将项目生命周期的四个阶段按时间先后顺序排列。",
-    "options": [
-      {
-        "key": "A",
-        "text": "组织与准备"
-      },
-      {
-        "key": "B",
-        "text": "结束"
-      },
-      {
-        "key": "C",
-        "text": "启动"
-      },
-      {
-        "key": "D",
-        "text": "执行"
-      }
-    ],
-    "correctKeys": [
-      "C",
-      "A",
-      "D",
-      "B"
-    ],
-    "blanks": [],
-    "knowledgeTitle": "项目章程",
-    "knowledge": "项目章程正式批准项目并授权项目经理使用组织资源；其依据包括立项管理文件、合同、事业环境因素和组织过程资产，成果还包括假设日志。",
-    "formula": ""
-  },
-  {
-    "id": "L1-48",
-    "category": "综合",
-    "subtype": "排序",
-    "chapter": 1,
-    "chapterLabel": "第1章 软件项目管理概述",
-    "source": "学习通作业",
-    "sourceDetail": "第1章课后作业 · 原题 48",
-    "question": "请将五大过程组按教材列举的先后顺序排列。\nA.\n监控\nB.\n收尾\nC.\n启动\nD.\n规划\nE.\n执行",
-    "answer": "CDEAB",
-    "explanation": "教材列举顺序为“启规执监收”，故 CDEAB；需注意监控与执行并行缠绕、并非只发生在执行之后，此处按教材列举顺序排列，答“监控贯穿”与本题顺序并不矛盾。",
-    "url": "",
-    "interactionKind": "sort",
-    "stem": "请将五大过程组按教材列举的先后顺序排列。",
-    "options": [
-      {
-        "key": "A",
-        "text": "监控"
-      },
-      {
-        "key": "B",
-        "text": "收尾"
-      },
-      {
-        "key": "C",
-        "text": "启动"
-      },
-      {
-        "key": "D",
-        "text": "规划"
-      },
-      {
-        "key": "E",
-        "text": "执行"
-      }
-    ],
-    "correctKeys": [
-      "C",
-      "D",
-      "E",
-      "A",
-      "B"
-    ],
-    "blanks": [],
-    "knowledgeTitle": "项目与软件项目管理",
-    "knowledge": "项目具有目的性、独特性、临时性、资源约束性和不确定性；软件项目还体现渐进明晰性、学科复杂性和智力密集型。",
-    "formula": ""
-  },
-  {
-    "id": "L1-49",
-    "category": "综合",
-    "subtype": "排序",
-    "chapter": 1,
-    "chapterLabel": "第1章 软件项目管理概述",
-    "source": "学习通作业",
-    "sourceDetail": "第1章课后作业 · 原题 49",
-    "question": "请将项目生命周期各阶段的核心成果按阶段先后顺序排列。\nA.\n项目管理计划\nB.\n最终产品、服务或成果\nC.\n验收的可交付成果\nD.\n项目章程与干系人登记册",
-    "answer": "DACB",
-    "explanation": "成果链与四阶段一一对应：启动对应项目章程与干系人登记册，组织与准备对应项目管理计划，执行对应验收的可交付成果，结束对应最终产品、服务或成果，故为 DACB。",
-    "url": "",
-    "interactionKind": "sort",
-    "stem": "请将项目生命周期各阶段的核心成果按阶段先后顺序排列。",
-    "options": [
-      {
-        "key": "A",
-        "text": "项目管理计划"
-      },
-      {
-        "key": "B",
-        "text": "最终产品、服务或成果"
-      },
-      {
-        "key": "C",
-        "text": "验收的可交付成果"
-      },
-      {
-        "key": "D",
-        "text": "项目章程与干系人登记册"
-      }
-    ],
-    "correctKeys": [
-      "D",
-      "A",
-      "C",
-      "B"
-    ],
-    "blanks": [],
-    "knowledgeTitle": "挣值管理与完工预测",
-    "knowledge": "PV 是计划价值，EV 是完成工作的预算价值，AC 是实际成本。进度与成本必须分开判读；EAC 典型或非典型口径取决于偏差原因是否持续。",
-    "formula": "SV = EV - PV；CV = EV - AC；SPI = EV / PV；CPI = EV / AC；非典型 EAC = AC + (BAC - EV)；典型 EAC = BAC / CPI；ETC = EAC - AC。"
-  },
-  {
-    "id": "L1-50",
-    "category": "综合",
-    "subtype": "排序",
-    "chapter": 1,
-    "chapterLabel": "第1章 软件项目管理概述",
-    "source": "学习通作业",
-    "sourceDetail": "第1章课后作业 · 原题 50",
-    "question": "请将范围管理的主要过程按教材过程链顺序排列。\nA.\n确认范围\nB.\n创建工作分解结构（WBS）\nC.\n规划范围管理\nD.\n控制范围\nE.\n收集需求\nF.\n定义范围",
-    "answer": "CEFBAD",
-    "explanation": "范围管理过程链为规划范围管理、收集需求、定义范围、创建工作分解结构、确认范围、控制范围；前四个在规划列定义边界，后两个在监控列守住边界，故为 CEFBAD。",
-    "url": "",
-    "interactionKind": "sort",
-    "stem": "请将范围管理的主要过程按教材过程链顺序排列。",
-    "options": [
-      {
-        "key": "A",
-        "text": "确认范围"
-      },
-      {
-        "key": "B",
-        "text": "创建工作分解结构（WBS）"
-      },
-      {
-        "key": "C",
-        "text": "规划范围管理"
-      },
-      {
-        "key": "D",
-        "text": "控制范围"
-      },
-      {
-        "key": "E",
-        "text": "收集需求"
-      },
-      {
-        "key": "F",
-        "text": "定义范围"
-      }
-    ],
-    "correctKeys": [
-      "C",
-      "E",
-      "F",
-      "B",
-      "A",
-      "D"
-    ],
-    "blanks": [],
-    "knowledgeTitle": "关键路径与时差",
-    "knowledge": "关键路径是总工期最长的路径，决定最短工期。正推在汇合点取大，逆推在分叉点取小；总时差用于判断是否影响总工期，自由时差用于判断是否影响紧后最早开始。",
-    "formula": "ES = max(紧前 EF)；EF = ES + 历时；LF = min(紧后 LS)；LS = LF - 历时；TF = LS - ES；FF = 最早紧后 ES - 本活动 EF。"
-  },
-  {
     "id": "L2-01",
     "category": "选择",
     "subtype": "单选",
@@ -12338,7 +12151,7 @@ window.KNOWLEDGE_CARDS = [
       "第1章 软件项目管理概述"
     ],
     "formulas": [],
-    "count": 32
+    "count": 31
   },
   {
     "title": "项目章程",
@@ -12353,7 +12166,7 @@ window.KNOWLEDGE_CARDS = [
       "跨章综合与计算"
     ],
     "formulas": [],
-    "count": 31
+    "count": 30
   },
   {
     "title": "项目采购管理",
@@ -12369,7 +12182,6 @@ window.KNOWLEDGE_CARDS = [
     "explanation": "PV 是计划价值，EV 是完成工作的预算价值，AC 是实际成本。进度与成本必须分开判读；EAC 典型或非典型口径取决于偏差原因是否持续。",
     "chapters": [
       "第11章 软件项目整合管理",
-      "第1章 软件项目管理概述",
       "第3章 软件项目采购管理",
       "第6章 软件项目成本管理",
       "第8章 软件项目资源管理",
@@ -12382,7 +12194,7 @@ window.KNOWLEDGE_CARDS = [
       "应急储备 = 估算成本 × 计提比例；成本基准 = 估算成本 + 应急储备；项目总预算 = 成本基准 + 管理储备。",
       "超支额=原预算×超支比例"
     ],
-    "count": 23
+    "count": 22
   },
   {
     "title": "范围、WBS 与范围基准",
@@ -12432,7 +12244,6 @@ window.KNOWLEDGE_CARDS = [
     "explanation": "关键路径是总工期最长的路径，决定最短工期。正推在汇合点取大，逆推在分叉点取小；总时差用于判断是否影响总工期，自由时差用于判断是否影响紧后最早开始。",
     "chapters": [
       "第11章 软件项目整合管理",
-      "第1章 软件项目管理概述",
       "第5章 软件项目进度管理"
     ],
     "formulas": [
@@ -12442,7 +12253,7 @@ window.KNOWLEDGE_CARDS = [
       "压缩只压关键路径，压后必须全图重算。",
       "应急储备 = 估算成本 × 计提比例；成本基准 = 估算成本 + 应急储备；项目总预算 = 成本基准 + 管理储备。"
     ],
-    "count": 12
+    "count": 11
   },
   {
     "title": "整合、知识与变更控制",
@@ -12697,21 +12508,21 @@ window.KNOWLEDGE_CARDS = [
   }
 ];
 window.BANK_META = {
-  "total": 364,
+  "total": 360,
   "byCategory": {
     "选择": 183,
     "填空": 59,
     "判断": 86,
-    "综合": 28,
-    "简答": 8
+    "简答": 8,
+    "综合": 24
   },
   "bySource": {
-    "学习通作业": 314,
+    "学习通作业": 310,
     "Lecture 16 综合复习": 30,
     "教师网站案例分析": 20
   },
   "byChapter": {
-    "第1章 软件项目管理概述": 47,
+    "第1章 软件项目管理概述": 43,
     "第2章 软件项目启动": 45,
     "第3章 软件项目采购管理": 48,
     "第4章 软件项目范围管理": 28,
