@@ -7,7 +7,7 @@
       mark: "SQA",
       subtitle: "第 8、6、3 章优先复习题库",
       footer:
-        "题库来源：学习通学生版 PPT、10 份课程 PDF、13 项学习通作业与作业知识点总结。学习记录只保存在当前浏览器。",
+        "题库来源：学习通学生版 PPT、10 份课程 PDF、14 项学习通作业、2 项随堂练习、实验报告与 20 道知识点强化练习。学习记录只保存在当前浏览器。",
       bank: Array.isArray(window.QUALITY_ASSURANCE_QUESTION_BANK)
         ? window.QUALITY_ASSURANCE_QUESTION_BANK
         : [],
