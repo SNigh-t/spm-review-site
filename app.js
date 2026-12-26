@@ -45,7 +45,7 @@
       mark: "SPM",
       subtitle: "期末自测题库",
       footer:
-        "题库来源：学习通第 1—10 章课后作业 360 题 + lecture16 综合复习 30 题 + 教师网站案例分析 20 题。学习记录只保存在当前浏览器。",
+        "题库来源：学习通第 1—10 章课后作业（不含多选题）314 题 + lecture16 综合复习 30 题 + 教师网站案例分析 20 题。学习记录只保存在当前浏览器。",
       bank: Array.isArray(window.QUESTION_BANK) ? window.QUESTION_BANK : [],
       knowledge: Array.isArray(window.KNOWLEDGE_CARDS) ? window.KNOWLEDGE_CARDS : [],
       meta: window.BANK_META || {},
