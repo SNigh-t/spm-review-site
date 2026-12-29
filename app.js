@@ -776,7 +776,11 @@
           <div class="question-list">
             ${
               shown.length
-                ? shown.map((item) => renderQuestionCard(item)).join("")
+                ? shown
+                    .map((item) =>
+                      renderQuestionCard(item, { showClearWrong: state.status === "wrong" }),
+                    )
+                    .join("")
                 : emptyState("没有符合条件的题目", "请修改搜索词或重置筛选条件。")
             }
           </div>
@@ -1085,7 +1089,10 @@
         state.quiz.answerCorrect = correct;
       }
     } else {
-      const keepInWrongBook = state.view === "wrong" && isWrong(item);
+      const keepInWrongBook =
+        isWrong(item) &&
+        (state.view === "wrong" ||
+          (state.view === "browse" && state.status === "wrong"));
       recordItemOutcome(item, correct);
       if (keepInWrongBook) {
         const itemProgress = progressFor(item.id);
