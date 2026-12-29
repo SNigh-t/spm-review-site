@@ -1085,7 +1085,14 @@
         state.quiz.answerCorrect = correct;
       }
     } else {
+      const keepInWrongBook = state.view === "wrong" && isWrong(item);
       recordItemOutcome(item, correct);
+      if (keepInWrongBook) {
+        const itemProgress = progressFor(item.id);
+        itemProgress.wrong = true;
+        itemProgress.lastResult = correct ? "correct" : "wrong";
+        itemProgress.updatedAt = new Date().toISOString();
+      }
       store.responses[id] = response;
       saveStore();
     }
@@ -1118,7 +1125,7 @@
     const wrongItems = BANK.filter(isWrong);
     app.innerHTML = `
       <h1 class="view-heading">错题本</h1>
-      <p class="view-subtitle">共 ${wrongItems.length} 题。可在自测中重做，也可以在本题库展开答案后点击“移出”。</p>
+      <p class="view-subtitle">共 ${wrongItems.length} 题。作答后答案与解析会持续显示，只有点击“移出”才会从错题本删除。</p>
       <div class="toolbar">
         <div class="result-summary">答错记录保存在当前浏览器</div>
         <div class="toolbar-actions">
