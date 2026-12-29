@@ -345,6 +345,8 @@
         item.question,
         item.answer,
         item.explanation,
+        item.fullAnswer,
+        item.detailedExplanation,
         item.knowledgeTitle,
         item.knowledge,
         item.formula,
@@ -388,12 +390,21 @@
 
   function renderAnswerSections(item) {
     const sections = [];
+    const extended = ["简答", "综合"].includes(item.category);
     sections.push(`
       <div class="answer-section answer">
-        <h4>正确答案</h4>
+        <h4>${extended ? "简洁答案" : "正确答案"}</h4>
         <p>${escapeHtml(item.answer)}</p>
       </div>
     `);
+    if (extended && item.detailedExplanation) {
+      sections.push(`
+        <div class="answer-section explanation detailed">
+          <h4>详细解析</h4>
+          <p>${escapeHtml(item.detailedExplanation)}</p>
+        </div>
+      `);
+    }
     sections.push(`
       <div class="answer-section knowledge">
         <h4>知识点讲解 · ${escapeHtml(item.knowledgeTitle)}</h4>
@@ -408,7 +419,7 @@
         </div>
       `);
     }
-    if (item.explanation) {
+    if (!extended && item.explanation) {
       sections.push(`
         <div class="answer-section explanation">
           <h4>解析与答题思路</h4>
