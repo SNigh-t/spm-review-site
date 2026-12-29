@@ -407,7 +407,6 @@ button {
   margin: 0 0 8px;
   font-size: clamp(25px, 3.8vw, 42px);
   line-height: 1.15;
-  white-space: pre-line;
 }
 
 .hero p {
@@ -1410,6 +1409,12 @@ button {
 
 .question-card .answer-panel {
   margin-top: 13px;
+}
+
+.answer-section.explanation.detailed {
+  border-left: 4px solid var(--blue);
+  background: #f3f7fb;
+  line-height: 1.8;
 }
 
 @media (max-width: 620px) {
